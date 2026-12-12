@@ -10,33 +10,28 @@
 <link rel="icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="apple-touch-startup-image" media="(device-width:1024px) and (device-height:1366px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="splash/splash-2048x2732.png">
 <link rel="apple-touch-startup-image" media="(device-width:1024px) and (device-height:1366px) and (-webkit-device-pixel-ratio:2) and (orientation:landscape)" href="splash/splash-2732x2048.png">
-<link rel="apple-touch-startup-image" media="(device-width:834px) and (device-height:1194px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="splash/splash-1668x2388.png">
 <link rel="apple-touch-startup-image" media="(device-width:834px) and (device-height:1194px) and (-webkit-device-pixel-ratio:2) and (orientation:landscape)" href="splash/splash-2388x1668.png">
-<link rel="apple-touch-startup-image" media="(device-width:820px) and (device-height:1180px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="splash/splash-1640x2360.png">
 <link rel="apple-touch-startup-image" media="(device-width:820px) and (device-height:1180px) and (-webkit-device-pixel-ratio:2) and (orientation:landscape)" href="splash/splash-2360x1640.png">
-<link rel="stylesheet" href="style.css">
+<link rel="apple-touch-startup-image" media="(device-width:1024px) and (device-height:1366px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="splash/splash-2048x2732.png">
+<link rel="apple-touch-startup-image" media="(device-width:820px) and (device-height:1180px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="splash/splash-1640x2360.png">
+<link rel="stylesheet" href="style.css?v=3">
 <title>Ankhdex</title>
 </head><body>
-<div class="device">
-  <div class="top">
-    <div class="lens"><i></i></div>
-    <div class="lights"><b class="l1"></b><b class="l2"></b><b class="l3" id="light"></b></div>
-    <img class="mark" src="brand/Ankhway_03_white.svg" alt="Ankhway">
-    <div class="dexname">Ankhdex<small>field almanac</small></div>
-  </div>
-  <div class="bezel">
-    <div class="screenbar"><span id="count">0 caught</span><span id="status" class="status">starting…</span></div>
-    <main id="view" class="screen"></main>
-  </div>
-  <nav>
-    <button data-tab="spot" class="on"><i>◉</i>Spot</button>
-    <button data-tab="search"><i>⌕</i>Find</button>
-    <button data-tab="caught"><i>✓</i>Caught</button>
-    <button data-tab="setup"><i>⚙</i>Pack</button>
-  </nav>
+<div class="app">
+  <aside class="rail">
+    <div class="brand"><img src="brand/Ankhway_03_white.svg" alt="Ankhway"><div class="dexname">Ankhdex<small>field journal</small></div></div>
+    <nav>
+      <button data-tab="spot" class="on"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.6"/></svg>Spot</button>
+      <button data-tab="search"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>Find</button>
+      <button data-tab="caught"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg>Caught</button>
+      <button data-tab="setup"><svg viewBox="0 0 24 24"><path d="M6 8h12l1 12H5z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>Pack</button>
+    </nav>
+    <div class="meta"><span id="count">0 caught</span><span id="status" class="status">starting…</span></div>
+  </aside>
+  <div class="book"><main id="view" class="spread"></main></div>
 </div>
+<div class="turn"><div class="paper"><img src="brand/Ankhway_02_black.svg" alt=""><h1>Turn your iPad sideways</h1><p>The field journal opens flat, like a notebook on your knee. Rotate to landscape to carry on.</p><div class="rot">⟲</div></div></div>
 <script src="ort/ort.wasm.min.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=3"></script>
 </body></html>

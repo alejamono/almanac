@@ -1,7 +1,7 @@
 'use strict';
 const $=s=>document.querySelector(s), view=$('#view'), statusEl=$('#status');
 const GROUPS={Mammalia:'Mammals',Aves:'Birds',Reptilia:'Reptiles',Amphibia:'Frogs',Plantae:'Plants',Insecta:'Insects',Arachnida:'Spiders'};
-let E=[], byId={}, model=null, caughtMap={}, tab='spot';
+let E=[], byId={}, DX={}, model=null, caughtMap={}, tab='spot';
 const cfg=()=>JSON.parse(localStorage.getItem('almanac-cfg')||'{"model":"l14","big":false}');
 const setCfg=o=>localStorage.setItem('almanac-cfg',JSON.stringify({...cfg(),...o}));
 const MODELS={l14:{label:'Standard (306 MB, most accurate)',size:306,D:768},b16:{label:'Light (87 MB, fallback if Standard crashes)',size:87,D:512}};
@@ -60,54 +60,68 @@ async function classify(img,zoom,cx,cy){
   return idx.map(i=>({i,p:Math.exp((sc[i]-mx)*100)/z}));
 }
 
-// ---------- ui ----------
-const TYPES={Mammalia:['Mammal','#a35d36'],Aves:['Bird','#4a6f8a'],Reptilia:['Reptile','#6b7a2f'],Amphibia:['Frog','#00876d'],Plantae:['Plant','#2f5d3a'],Insecta:['Insect','#b8860b'],Arachnida:['Spider','#814f7f']};
-const HABS=[['Savanna',/savann?ah?/i],['Desert',/desert|\barid\b|\bdunes?\b/i],['Woodland',/woodland|forest|bushveld|mopane/i],['Grassland',/grassland|plains?\b/i],['Wetland',/wetland|river|swamp|lake|floodplain|delta|marsh|pans?\b/i],['Rocky ground',/rock(y|s)|mountain|cliff|kopje|escarpment/i],['Scrub',/scrub|shrub|thicket/i],['Coast',/\bcoastal\b|beach|ocean|\bsea\b/i]];
-const num=e=>'No. '+String(E.indexOf(e)+1).padStart(4,'0');
-const tag=e=>{const t=TYPES[e.g]||[e.g,'#555'];return `<span class="tag" style="background:${t[1]}">${t[0]}</span>`};
-const habitat=e=>{const txt=[e.sum||'',...(e.facts||[])].join(' ');const chips=HABS.filter(h=>h[1].test(txt)).slice(0,4).map(h=>h[0]);
-  const sent=[...(e.facts||[])].join(' ').split(/(?<=\.)\s+/).find(s=>/habitat|inhabit|\bfound in|\boccurs|\blives\b|\bnative to|savann|desert|woodland|wetland|grassland|rocky/i.test(s))||'';
-  return {chips,sent}};
+// ---------- ui (field journal) ----------
+const TYPES={Mammalia:['Mammal','#a35d36'],Aves:['Bird','#3f6a88'],Reptilia:['Reptile','#66752a'],Amphibia:['Frog','#00876d'],Plantae:['Plant','#2f5d3a'],Insecta:['Insect','#a0760a'],Arachnida:['Spider','#814f7f']};
+const CAM='<svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.6"/></svg>';
+const dx=e=>DX[e.i]||{};
+const num=e=>'No. '+String(dx(e).n||E.indexOf(e)+1).padStart(4,'0');
+const tag=e=>{const t=TYPES[e.g]||[e.g,'#555'];return '<span class="tag" style="background:'+t[1]+'">'+t[0]+'</span>'};
+const sing=k=>k.replace(/([a-rt-z])s$/,'$1');
+const fmtDate=ts=>new Date(ts).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+const fmtTime=ts=>new Date(ts).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
 const busy=on=>document.body.classList.toggle('busy',!!on);
-const thumb=e=>e.t?`<img loading="lazy" src="data/thumbs/${e.i}.jpg" alt="">`:`<div class="ph"></div>`;
-function row(e,extra){const c=caughtMap[e.i]?' <span class="ck">✓ caught</span>':'';return `<div class="row" data-open="${e.i}">${thumb(e)}<div class="t"><div class="num">${num(e)}</div><div class="n">${esc(e.c)}${c}</div><div class="s">${esc(e.s)}</div><div style="margin-top:6px">${tag(e)}</div></div>${extra||''}</div>`}
+const thumb=e=>e.t?'<img loading="lazy" src="data/thumbs/'+e.i+'.jpg" alt="">':'<div class="ph"></div>';
+function row(e,extra){const c=caughtMap[e.i]?' <span class="ck">✓ caught</span>':'',k=dx(e).kind;return '<div class="row" data-open="'+e.i+'">'+thumb(e)+'<div class="t"><div class="num">'+num(e).toUpperCase()+'</div><div class="n">'+esc(e.c)+c+'</div><div class="s">'+esc(e.s)+'</div><div style="margin-top:5px">'+tag(e)+(k?'<span class="hint">'+esc(sing(k))+'</span>':'')+'</div></div>'+(extra||'')+'</div>'}
 function bindOpen(root){root.querySelectorAll('[data-open]').forEach(el=>el.onclick=()=>openEntry(+el.dataset.open,el._photo))}
+const spread=(l,r,cls)=>{view.className='spread '+(cls||'');view.innerHTML='<section class="page l">'+l+'</section><section class="page r">'+r+'</section>'};
+const HIGH=/Vulnerable|Endangered|Critically|Extinct/;
 function openEntry(id,photo){
-  const e=byId[id],c=caughtMap[id],big=cfg().big,h=habitat(e);
-  const facts=(e.facts||[]).map(f=>`<li>${esc(f)}</li>`).join('');
-  view.innerHTML=`<div class="entry ${big?'bigtxt':''}"><button class="alt back" id="back">← Back</button>
-  <div class="dexno">${num(e)}</div><h1>${esc(e.c)}</h1><div class="sci">${esc(e.s)}</div><div>${tag(e)}</div>
-  <div class="cols ${e.t?'has':''}" style="margin-top:16px">
-   ${e.t?`<div class="frame"><img class="hero" src="data/thumbs/${e.i}.jpg" alt=""></div>`:''}
-   <div>
-    <button class="big ${c?'ok':''}" id="catch" style="margin-top:0">${c?'✓ Caught — tap to undo':'Mark as caught'}</button>
-    <div class="hab"><b>Habitat</b>${h.chips.map(x=>`<span class="chip">${x}</span>`).join('')}${h.sent?`<div>${esc(h.sent)}</div>`:(h.chips.length?'':'<div class="hint">Not recorded yet — ask your guide.</div>')}</div>
-    <p class="sum">${esc(e.sum||'No entry written yet for this one.')}</p>
-   </div></div>
-  ${facts?`<h2>Field notes</h2><ul>${facts}</ul>`:''}
-  <p class="hint">Source: Wikipedia${e.src?' — '+esc(e.src):''}. Check anything surprising with your guide before reading it out.</p>
-  <button class="alt" id="bigtxt">${big?'Normal text':'Bigger text for filming'}</button></div>`;
+  const e=byId[id],d=dx(e),c=caughtMap[id],big=cfg().big;
+  const img=(c&&c.photo)||photo||(e.t?'data/thumbs/'+e.i+'.jpg':'');
+  const kind=d.kind?sing(d.kind):'';
+  const stamp=c?'<div class="stamp">CAUGHT<small>'+fmtDate(c.ts).toUpperCase()+'</small></div>':'';
+  const plate=img?'<figure class="plate tape"><img src="'+img+'" alt="">'+stamp+'<figcaption>'+esc(e.c)+((c&&c.photo)?' — your sighting':'')+'</figcaption></figure>'
+    :'<figure class="plate tape empty"><div class="noplate">No specimen plate yet.<br>Catch one and your photo goes here.</div>'+stamp+'</figure>';
+  const rows=[];
+  if(d.size)rows.push(['Size',esc(d.size)]);
+  if(d.wt)rows.push(['Weight',esc(d.wt)]);
+  if(d.hab&&d.hab.length)rows.push(['Habitat',d.hab.map(h=>'<span class="chip">'+h+'</span>').join('')]);
+  if(d.diet||d.dietTxt)rows.push(['Diet',(d.diet?'<span class="chip diet">'+esc(d.diet)+'</span>':'')+(d.dietTxt?'<small>'+esc(d.dietTxt)+'</small>':'')]);
+  if(d.status)rows.push(['Status','<span class="chip st '+(HIGH.test(d.status)?'hi':'')+'">'+esc(d.status)+'</span><small>IUCN</small>']);
+  if(d.range)rows.push(['Range',esc(d.range)]);
+  if(c)rows.push(['Caught',fmtDate(c.ts)+', '+fmtTime(c.ts)]);
+  const notes=(d.notes||[]).map(f=>'<li>'+esc(f)+'</li>').join('');
+  const left='<button class="alt back" id="back">← Back</button><div class="dexno">'+num(e).toUpperCase()+'</div><h1>'+esc(e.c)+'</h1><div class="sci">'+esc(e.s)+'</div>'+
+    (kind||d.fam?'<div class="cat">'+(kind?'The <b>'+esc(kind)+'</b> '+(TYPES[e.g]||[''])[0].toLowerCase():'')+(d.fam?(kind?' · ':'')+'family '+esc(d.fam):'')+'</div>':'')+
+    '<div class="badges">'+tag(e)+(d.status?'<span class="chip st '+(HIGH.test(d.status)?'hi':'')+'">'+esc(d.status)+'</span>':'')+'</div>'+plate;
+  const right='<h3>Field data</h3>'+(rows.length?'<dl class="stats">'+rows.map(r=>'<dt>'+r[0]+'</dt><dd>'+r[1]+'</dd>').join('')+'</dl>':'<p class="hint">No measurements written down for this one yet. Ask your guide.</p>')+
+    '<div class="flav">'+esc(d.flav||e.sum||'No entry written yet for this one.')+'</div>'+
+    (notes?'<h3>Field notes</h3><ul class="notes">'+notes+'</ul>':'')+
+    '<button class="big '+(c?'ok':'')+'" id="catch">'+(c?'✓ Caught '+fmtDate(c.ts)+' — tap to undo':'Mark as caught')+'</button>'+
+    '<p class="hint">Source: Wikipedia'+(e.src?' — '+esc(e.src):'')+'. Check anything surprising with your guide before reading it out.</p>'+
+    '<button class="alt" id="bigtxt">'+(big?'Normal text':'Bigger text for filming')+'</button>';
+  spread(left,right,'entry '+(big?'bigtxt':''));
   $('#back').onclick=()=>show(tab);
   $('#catch').onclick=async()=>{if(caughtMap[id])await unCatch(id);else await markCaught(id,photo);openEntry(id,photo)};
   $('#bigtxt').onclick=()=>{setCfg({big:!big});openEntry(id,photo)};
-  view.scrollTo(0,0);
 }
 function show(t){
   tab=t;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
-  ({spot:viewSpot,search:viewSearch,caught:viewCaught,setup:viewSetup})[t]();view.scrollTo(0,0);
+  ({spot:viewSpot,search:viewSearch,caught:viewCaught,setup:viewSetup})[t]();
 }
 let cur=null;
 function viewSpot(){
-  view.innerHTML=`<label class="big">📷 &nbsp;Spot something<input id="file" type="file" accept="image/*" hidden></label>
-  <div id="work">${cur?'':`<div class="empty"><img src="brand/reishi.png" alt=""><p>Slow down. Look closely.<br>The bush will tell you who’s there.</p></div>`}</div>
-  <p class="hint">Take a photo, or choose one AirDropped from the iPhone or the big camera. For a distant animal, zoom in and tap on it before identifying.</p>`;
-  $('#file').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;const url=URL.createObjectURL(f),img=new Image();img.src=url;await img.decode();cur={img,zoom:1,cx:.5,cy:.5};drawPrev()};
-  if(cur)drawPrev();
+  const l='<div class="dexno">FIELD JOURNAL · SPOT</div><h1>Spot</h1><p class="lede">Identify animals and plants from a photo.</p>'+
+   '<div id="work"></div><p class="hint">Take a photo, or choose one AirDropped from the iPhone or the big camera. For a distant animal, zoom in and tap on it before identifying.</p>';
+  const r='<h3>Top guesses</h3><div id="res"><div class="empty"><img class="sketch" src="brand/reishi.png" alt=""><p>Slow down. Look closely.<br>The bush will tell you who’s there.</p></div></div>';
+  spread(l,r);
+  if(cur)drawPrev();else{$('#work').innerHTML='<label class="cam">'+CAM+'Spot something<input id="file" type="file" accept="image/*" hidden></label>';bindFile()}
 }
+function bindFile(){$('#file').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;const url=URL.createObjectURL(f),img=new Image();img.src=url;await img.decode();cur={img,zoom:1,cx:.5,cy:.5};drawPrev()}}
 function drawPrev(){
-  const w=$('#work');w.innerHTML=`<div class="prev"><canvas id="cv"></canvas></div>
-  <input id="zoom" type="range" min="1" max="6" step="0.1" value="${cur.zoom}" style="width:100%">
-  <button class="big" id="go">Identify</button><div id="res"></div>`;
+  const w=$('#work');w.innerHTML='<div class="prev tape"><canvas id="cv"></canvas></div><input id="zoom" type="range" min="1" max="6" step="0.1" value="'+cur.zoom+'">'+
+   '<div style="display:flex;gap:10px;align-items:center;margin-top:12px"><button class="big" id="go" style="margin:0;flex:1">Identify</button><label class="cam small">'+CAM+'New photo<input id="file" type="file" accept="image/*" hidden></label></div>';
+  bindFile();
   const cv=$('#cv'),paint=()=>{cv.width=cv.height=640;const x=cv.getContext('2d');x.drawImage(crop(cur.img,cur.zoom,cur.cx,cur.cy,640),0,0)};paint();
   $('#zoom').oninput=ev=>{cur.zoom=+ev.target.value;paint()};
   const pick=ev=>{const r=cv.getBoundingClientRect(),t=ev.touches?ev.touches[0]:ev,s=Math.min(cur.img.width,cur.img.height)/cur.zoom;
@@ -121,55 +135,57 @@ function drawPrev(){
       await loadModel(p=>{$('#pb').style.width=Math.round(p*100)+'%';$('#pt').textContent='Waking the lens… '+Math.round(p*100)+'%'});
       const t0=performance.now(),top=await classify(cur.img,cur.zoom,cur.cx,cur.cy);
       const small=crop(cur.img,cur.zoom,cur.cx,cur.cy,320).toDataURL('image/jpeg',.7);
-      res.innerHTML=`<h2>Top guesses <span class="hint">(${Math.round(performance.now()-t0)} ms) — tap the right one</span></h2>`+top.map(g=>row(byId[E[g.i].i],`<div class="p">${Math.round(g.p*100)}%</div>`)).join('');
+      res.innerHTML='<p class="hint">Tap the right one ('+Math.round(performance.now()-t0)+' ms)</p>'+top.map(g=>row(byId[E[g.i].i],'<div class="p">'+Math.round(g.p*100)+'%</div>')).join('');
       res.querySelectorAll('[data-open]').forEach(el=>el._photo=small);bindOpen(res);
-    }catch(err){res.innerHTML=`<p style="color:#a8321f">Could not run the model: ${esc(err.message||err)}</p><p class="hint">Try Pack → Light model. Find-by-name always works.</p>`}
+    }catch(err){res.innerHTML='<p style="color:#a8321f">Could not run the model: '+esc(err.message||err)+'</p><p class="hint">Try Pack → Light model. Find-by-name always works.</p>'}
     busy(0);
   };
 }
 function viewSearch(){
-  view.innerHTML=`<input type="search" id="q" placeholder="Find by name — kudu, pangolin, baobab" autocomplete="off">
-  <div style="margin:14px 0 4px" id="chips"></div><div id="list"></div>`;
+  spread('<div class="dexno">FIELD JOURNAL · FIND</div><h1>Find</h1><p class="lede">Look anything up by name, common or Latin.</p><input type="search" id="q" placeholder="kudu, pangolin, baobab…" autocomplete="off"><div style="margin:18px 0 4px" id="chips"></div><p class="hint" id="cnt"></p>',
+   '<h3>Index</h3><div id="list"></div>');
   let grp='';const chips=$('#chips');
-  chips.innerHTML=`<span class="pill on" data-g="">All</span>`+Object.entries(GROUPS).map(([k,v])=>`<span class="pill" data-g="${k}">${v}</span>`).join('');
+  chips.innerHTML='<span class="pill on" data-g="">All</span>'+Object.entries(GROUPS).map(([k,v])=>'<span class="pill" data-g="'+k+'">'+v+'</span>').join('');
   const run=()=>{const q=$('#q').value.trim().toLowerCase();let r=E.filter(e=>(!grp||e.g===grp)&&(!q||e.c.toLowerCase().includes(q)||e.s.toLowerCase().includes(q)));
     if(q)r.sort((a,b)=>(b.c.toLowerCase().startsWith(q)-a.c.toLowerCase().startsWith(q))||0);
-    $('#list').innerHTML=r.slice(0,60).map(e=>row(e)).join('')+(r.length>60?`<p class="hint">${r.length-60} more — keep typing</p>`:'');bindOpen($('#list'))};
+    $('#cnt').textContent=r.length+' of '+E.length+' species';
+    $('#list').innerHTML=r.slice(0,60).map(e=>row(e)).join('')+(r.length>60?'<p class="hint">'+(r.length-60)+' more — keep typing</p>':'');bindOpen($('#list'))};
   $('#q').oninput=run;chips.onclick=ev=>{if(ev.target.dataset.g===undefined)return;grp=ev.target.dataset.g;chips.querySelectorAll('.pill').forEach(p=>p.classList.toggle('on',p===ev.target));run()};run();
 }
 function viewCaught(){
   const ids=Object.keys(caughtMap).sort((a,b)=>caughtMap[b].ts-caughtMap[a].ts);
-  const per=Object.entries(GROUPS).map(([k,v])=>{const n=ids.filter(i=>byId[i].g===k).length;return `<span class="pill">${v} ${n}/${E.filter(e=>e.g===k).length}</span>`}).join('');
-  view.innerHTML=`<h2>${ids.length} of ${E.length} caught</h2><div class="meter"><i style="width:${Math.max(ids.length?1:0,100*ids.length/E.length)}%"></i></div>${per}<div class="grid" id="g" style="margin-top:12px"></div>
-  <p><button class="alt" id="exp">Copy list</button></p>`;
-  $('#g').innerHTML=ids.map(i=>{const c=caughtMap[i],e=byId[i];return `<div class="c" data-open="${i}">${c.photo?`<img src="${c.photo}">`:e.t?`<img src="data/thumbs/${i}.jpg">`:''}<div><small>${num(e).toUpperCase()}</small>${esc(e.c)}</div></div>`}).join('')||`<div class="empty" style="grid-column:1/-1"><img src="brand/royal-sun.png" alt=""><p>Nothing caught yet.<br>Your first sighting goes here.</p></div>`;bindOpen($('#g'));
+  const per=Object.entries(GROUPS).map(([k,v])=>{const n=ids.filter(i=>byId[i].g===k).length;return '<span class="pill">'+v+' '+n+'/'+E.filter(e=>e.g===k).length+'</span>'}).join('');
+  spread('<div class="dexno">FIELD JOURNAL · CAUGHT</div><h1>'+ids.length+' <span style="font-weight:300;font-style:italic">of</span> '+E.length+'</h1><p class="lede">species caught on this trip.</p><div class="meter"><i style="width:'+Math.max(ids.length?1:0,100*ids.length/E.length)+'%"></i></div>'+per+
+   '<p style="margin-top:14px"><button class="alt" id="exp">Copy list</button></p>'+(ids.length?'':'<img class="sketch" src="brand/royal-sun.png" alt="">'),
+   '<h3>Specimens</h3><div class="grid" id="g"></div>');
+  $('#g').innerHTML=ids.map(i=>{const c=caughtMap[i],e=byId[i];return '<div class="c" data-open="'+i+'">'+(c.photo?'<img src="'+c.photo+'">':e.t?'<img src="data/thumbs/'+i+'.jpg">':'')+'<div><small>'+num(e).toUpperCase()+' · '+fmtDate(c.ts).toUpperCase()+'</small>'+esc(e.c)+'</div></div>'}).join('')||'<div class="empty" style="grid-column:1/-1"><p>Nothing caught yet.<br>Your first sighting goes here.</p></div>';bindOpen($('#g'));
   $('#exp').onclick=()=>{const t=ids.map(i=>byId[i].c+' ('+byId[i].s+') '+new Date(caughtMap[i].ts).toLocaleString()).join('\n');navigator.clipboard&&navigator.clipboard.writeText(t);say('copied')};
 }
 function viewSetup(){
   const c=cfg();
-  view.innerHTML=`<h2>Pack for the bush</h2>
-  <p class="hint">Do this once on wifi, then test in aeroplane mode before you leave.</p>
-  <p><b>Lens model</b></p>${Object.entries(MODELS).map(([k,v])=>`<div class="row" data-m="${k}"><div class="t"><div class="n">${c.model===k?'● ':'○ '}${v.label}</div></div></div>`).join('')}
-  <button class="big" id="dl">Download everything for offline</button><div class="bar"><i id="dlb"></i></div><div class="hint" id="dlt"></div>
-  <p><button class="alt" id="chk">Check offline readiness</button> <button class="alt" id="tst">Test the model on this device</button></p><pre id="rep" class="hint"></pre>`;
+  spread('<div class="dexno">FIELD JOURNAL · PACK</div><h1>Pack for the bush</h1><p class="lede">Do this once on wifi, then test in aeroplane mode before you leave.</p>'+
+   '<h3>Lens model</h3>'+Object.entries(MODELS).map(([k,v])=>'<div class="opt '+(c.model===k?'on':'')+'" data-m="'+k+'"><i></i>'+v.label+'</div>').join('')+
+   '<button class="big" id="dl">Download everything for offline</button><div class="bar"><i id="dlb"></i></div><div class="hint" id="dlt"></div>',
+   '<h3>Checks</h3><p><button class="alt" id="chk">Check offline readiness</button> <button class="alt" id="tst">Test the model on this device</button></p><pre id="rep"></pre>'+
+   '<h3>Before you go</h3><ol class="steps"><li>Download everything above on wifi.</li><li>Check offline readiness says all files saved.</li><li>Test the model, then switch on aeroplane mode and spot something.</li></ol>');
   view.querySelectorAll('[data-m]').forEach(el=>el.onclick=()=>{setCfg({model:el.dataset.m});model=null;viewSetup()});
   $('#dl').onclick=downloadAll;$('#chk').onclick=checkReady;
   $('#tst').onclick=async()=>{const r=$('#rep');r.textContent='Loading model…';busy(1);try{const t0=performance.now();model=null;await loadModel(p=>r.textContent='Loading model… '+Math.round(p*100)+'%');const t1=performance.now();
     const c=document.createElement('canvas');c.width=c.height=224;const x=c.getContext('2d');x.fillStyle='#888';x.fillRect(0,0,224,224);const im=new Image();im.src=c.toDataURL();await im.decode();
     await classify(im,1,.5,.5);const t2=performance.now();await classify(im,1,.5,.5);const t3=performance.now();
-    r.textContent=`OK. Model ${cfg().model} loaded in ${Math.round(t1-t0)} ms. First photo ${Math.round(t2-t1)} ms, next ${Math.round(t3-t2)} ms. Online: ${navigator.onLine}`}catch(err){r.textContent='FAILED: '+(err.message||err)}busy(0)};
+    r.textContent='OK. Model '+cfg().model+' loaded in '+Math.round(t1-t0)+' ms. First photo '+Math.round(t2-t1)+' ms, next '+Math.round(t3-t2)+' ms. Online: '+navigator.onLine}catch(err){r.textContent='FAILED: '+(err.message||err)}busy(0)};
 }
-const FILES=()=>{const m=cfg().model;return ['./','index.html','style.css','app.js','manifest.webmanifest','icon-180.png','icon-512.png','fonts/TimesNow-Light.woff2','fonts/TimesNow-SemiBold.woff2','brand/Ankhway_03_white.svg','brand/reishi.png','brand/royal-sun.png','ort/ort.wasm.min.js','ort/ort-wasm-simd-threaded.wasm','ort/ort-wasm-simd-threaded.mjs','data/entries.json','model/manifest.json',`model/${m}_text.bin`,`model/${m}_refs.bin`,...E.filter(e=>e.t).map(e=>`data/thumbs/${e.i}.jpg`),...(MAN?MAN[m].map(x=>'model/'+x.f):[])]};
+const FILES=()=>{const m=cfg().model;return ['./','index.html','style.css','app.js','manifest.webmanifest','icon-180.png','icon-512.png','fonts/TimesNow-Light.woff2','fonts/TimesNow-SemiBold.woff2','brand/Ankhway_03_white.svg','brand/reishi.png','brand/royal-sun.png','ort/ort.wasm.min.js','ort/ort-wasm-simd-threaded.wasm','ort/ort-wasm-simd-threaded.mjs','data/entries.json','data/dex.json','brand/Ankhway_02_black.svg','model/manifest.json',`model/${m}_text.bin`,`model/${m}_refs.bin`,...E.filter(e=>e.t).map(e=>`data/thumbs/${e.i}.jpg`),...(MAN?MAN[m].map(x=>'model/'+x.f):[])]};
 async function downloadAll(){
   await manifest();busy(1);
   const cache=await caches.open('almanac-v1'),fs=FILES();let n=0;
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
-  for(const f of fs){ if(!(await cache.match(f))){const r=await fetch(f);if(!r.ok)throw new Error(f);await cache.put(f,r)} n++;$('#dlb').style.width=Math.round(100*n/fs.length)+'%';$('#dlt').textContent=`${n}/${fs.length} files`}
+  for(const f of fs){ if(!(await caches.match(f))){const r=await fetch(f);if(!r.ok)throw new Error(f);await cache.put(f,r)} n++;$('#dlb').style.width=Math.round(100*n/fs.length)+'%';$('#dlt').textContent=`${n}/${fs.length} files`}
   $('#dlt').textContent='Done. Everything is saved on this device.';busy(0);checkReady();
 }
 async function checkReady(){
   await manifest();
-  const cache=await caches.open('almanac-v1'),fs=FILES(),miss=[];for(const f of fs)if(!(await cache.match(f)))miss.push(f);
+  const fs=FILES(),miss=[];for(const f of fs)if(!(await caches.match(f)))miss.push(f);
   const est=navigator.storage&&navigator.storage.estimate?await navigator.storage.estimate():{};
   const pers=navigator.storage&&navigator.storage.persisted?await navigator.storage.persisted():'unknown';
   $('#rep').textContent=(miss.length?`MISSING ${miss.length} files, e.g. ${miss.slice(0,3).join(', ')}`:'All files saved for offline.')+`\nStorage used ${Math.round((est.usage||0)/1e6)} MB of ${Math.round((est.quota||0)/1e6)} MB. Persistent: ${pers}. Online now: ${navigator.onLine}`;
@@ -179,7 +195,7 @@ async function checkReady(){
 (async()=>{
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
   document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.tab));
-  try{E=await (await fetch('data/entries.json')).json();E.forEach(e=>byId[e.i]=e);await loadCaught();say(navigator.onLine?'online':'offline');show('spot')}
+  try{const [a,b]=await Promise.all([fetch('data/entries.json').then(r=>r.json()),fetch('data/dex.json').then(r=>r.json()).catch(()=>({}))]);E=a;DX=b;E.forEach(e=>byId[e.i]=e);await loadCaught();say(navigator.onLine?'online':'offline');show('spot')}
   catch(err){say('error');view.textContent='Could not load data: '+err}
   addEventListener('online',()=>say('online'));addEventListener('offline',()=>say('offline'));
 })();
