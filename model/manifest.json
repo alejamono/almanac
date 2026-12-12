@@ -1,0 +1,1 @@
+{"l14": [{"f": "l14_int8.onnx.p0", "size": 83886080}, {"f": "l14_int8.onnx.p1", "size": 83886080}, {"f": "l14_int8.onnx.p2", "size": 83886080}, {"f": "l14_int8.onnx.p3", "size": 54579487}], "b16": [{"f": "b16_int8.onnx.p0", "size": 83886080}, {"f": "b16_int8.onnx.p1", "size": 3387206}]}

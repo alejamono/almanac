@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ankhdex">
+<meta name="theme-color" content="#002f30">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="apple-touch-startup-image" media="(device-width:1024px) and (device-height:1366px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="splash/splash-2048x2732.png">
+<link rel="apple-touch-startup-image" media="(device-width:1024px) and (device-height:1366px) and (-webkit-device-pixel-ratio:2) and (orientation:landscape)" href="splash/splash-2732x2048.png">
+<link rel="apple-touch-startup-image" media="(device-width:834px) and (device-height:1194px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="splash/splash-1668x2388.png">
+<link rel="apple-touch-startup-image" media="(device-width:834px) and (device-height:1194px) and (-webkit-device-pixel-ratio:2) and (orientation:landscape)" href="splash/splash-2388x1668.png">
+<link rel="apple-touch-startup-image" media="(device-width:820px) and (device-height:1180px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="splash/splash-1640x2360.png">
+<link rel="apple-touch-startup-image" media="(device-width:820px) and (device-height:1180px) and (-webkit-device-pixel-ratio:2) and (orientation:landscape)" href="splash/splash-2360x1640.png">
+<link rel="stylesheet" href="style.css">
+<title>Ankhdex</title>
+</head><body>
+<div class="device">
+  <div class="top">
+    <div class="lens"><i></i></div>
+    <div class="lights"><b class="l1"></b><b class="l2"></b><b class="l3" id="light"></b></div>
+    <img class="mark" src="brand/Ankhway_03_white.svg" alt="Ankhway">
+    <div class="dexname">Ankhdex<small>field almanac</small></div>
+  </div>
+  <div class="bezel">
+    <div class="screenbar"><span id="count">0 caught</span><span id="status" class="status">starting…</span></div>
+    <main id="view" class="screen"></main>
+  </div>
+  <nav>
+    <button data-tab="spot" class="on"><i>◉</i>Spot</button>
+    <button data-tab="search"><i>⌕</i>Find</button>
+    <button data-tab="caught"><i>✓</i>Caught</button>
+    <button data-tab="setup"><i>⚙</i>Pack</button>
+  </nav>
+</div>
+<script src="ort/ort.wasm.min.js"></script>
+<script src="app.js"></script>
+</body></html>
