@@ -1,5 +1,5 @@
 // Ankhdex service worker v4 (safari filming build). Shell files live in a versioned cache; big downloads stay in almanac-v1 so nobody re-downloads the model.
-const SHELL='ankhdex-shell-v4', DATA='almanac-v1';
+const SHELL='ankhdex-shell-v4b', DATA='almanac-v1';
 const FILES=['./','index.html','style.css','app.js','hook.js','manifest.webmanifest','icon-180.png','fonts/TimesNow-Light.woff2','fonts/TimesNow-SemiBold.woff2','brand/Ankhway_03_white.svg','brand/Ankhway_02_black.svg','ort/ort.wasm.min.js','ort/ort-wasm-simd-threaded.wasm','ort/ort-wasm-simd-threaded.mjs','data/entries.json','data/dex.json','data/hooks.json','model/manifest.json'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(SHELL).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('ankhdex-shell-')&&k!==SHELL).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
