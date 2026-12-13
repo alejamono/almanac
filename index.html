@@ -1,39 +1,51 @@
 <!doctype html>
-<html lang="en"><head>
+<html lang="en-GB"><head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Ankhdex">
+<meta name="apple-mobile-web-app-title" content="Ankhway">
+<meta name="application-name" content="Ankhway">
 <meta name="theme-color" content="#002f30">
-<link rel="icon" href="icon-180.png">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" type="image/png" href="favicon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="apple-touch-startup-image" media="(device-width:1024px) and (device-height:1366px) and (-webkit-device-pixel-ratio:2) and (orientation:landscape)" href="splash/splash-2732x2048.png">
-<link rel="apple-touch-startup-image" media="(device-width:834px) and (device-height:1194px) and (-webkit-device-pixel-ratio:2) and (orientation:landscape)" href="splash/splash-2388x1668.png">
-<link rel="apple-touch-startup-image" media="(device-width:820px) and (device-height:1180px) and (-webkit-device-pixel-ratio:2) and (orientation:landscape)" href="splash/splash-2360x1640.png">
-<link rel="apple-touch-startup-image" media="(device-width:1024px) and (device-height:1366px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="splash/splash-2048x2732.png">
+<link rel="apple-touch-startup-image" media="(device-width:768px) and (device-height:1024px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="splash/splash-1536x2048.png">
+<link rel="apple-touch-startup-image" media="(device-width:768px) and (device-height:1024px) and (-webkit-device-pixel-ratio:2) and (orientation:landscape)" href="splash/splash-2048x1536.png">
+<link rel="apple-touch-startup-image" media="(device-width:744px) and (device-height:1133px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="splash/splash-1488x2266.png">
+<link rel="apple-touch-startup-image" media="(device-width:744px) and (device-height:1133px) and (-webkit-device-pixel-ratio:2) and (orientation:landscape)" href="splash/splash-2266x1488.png">
+<link rel="apple-touch-startup-image" media="(device-width:810px) and (device-height:1080px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="splash/splash-1620x2160.png">
+<link rel="apple-touch-startup-image" media="(device-width:810px) and (device-height:1080px) and (-webkit-device-pixel-ratio:2) and (orientation:landscape)" href="splash/splash-2160x1620.png">
 <link rel="apple-touch-startup-image" media="(device-width:820px) and (device-height:1180px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="splash/splash-1640x2360.png">
-<link rel="stylesheet" href="style.css?v=4">
-<title>Ankhdex</title>
-</head><body>
-<div class="app">
-  <aside class="rail">
-    <div class="brand"><img src="brand/Ankhway_03_white.svg" alt="Ankhway"><div class="dexname">Ankhdex<small>field journal</small></div></div>
-    <nav>
-      <button data-tab="spot" class="on"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.6"/></svg>Spot</button>
-      <button data-tab="search" class="sm" aria-label="Find"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>Find</button>
-      <button data-tab="caught" class="sm" aria-label="Caught"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg>Caught</button>
-      <button data-tab="setup" class="sm" aria-label="Pack"><svg viewBox="0 0 24 24"><path d="M6 8h12l1 12H5z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>Pack</button>
-    </nav>
-    <div class="meta"><span id="count">0 caught</span><span id="status" class="status">starting…</span></div>
-  </aside>
-  <div class="book"><main id="view" class="spread"></main></div>
-</div>
-<div class="turn"><div class="paper"><img src="brand/Ankhway_02_black.svg" alt=""><h1>Turn your iPad sideways</h1><p>The field journal opens flat, like a notebook on your knee. Rotate to landscape to carry on.</p><div class="rot">⟲</div></div></div>
-<script src="ort/ort.wasm.min.js"></script>
+<link rel="apple-touch-startup-image" media="(device-width:820px) and (device-height:1180px) and (-webkit-device-pixel-ratio:2) and (orientation:landscape)" href="splash/splash-2360x1640.png">
+<link rel="apple-touch-startup-image" media="(device-width:834px) and (device-height:1112px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="splash/splash-1668x2224.png">
+<link rel="apple-touch-startup-image" media="(device-width:834px) and (device-height:1112px) and (-webkit-device-pixel-ratio:2) and (orientation:landscape)" href="splash/splash-2224x1668.png">
+<link rel="apple-touch-startup-image" media="(device-width:834px) and (device-height:1194px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="splash/splash-1668x2388.png">
+<link rel="apple-touch-startup-image" media="(device-width:834px) and (device-height:1194px) and (-webkit-device-pixel-ratio:2) and (orientation:landscape)" href="splash/splash-2388x1668.png">
+<link rel="apple-touch-startup-image" media="(device-width:834px) and (device-height:1210px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="splash/splash-1668x2420.png">
+<link rel="apple-touch-startup-image" media="(device-width:834px) and (device-height:1210px) and (-webkit-device-pixel-ratio:2) and (orientation:landscape)" href="splash/splash-2420x1668.png">
+<link rel="apple-touch-startup-image" media="(device-width:1024px) and (device-height:1366px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="splash/splash-2048x2732.png">
+<link rel="apple-touch-startup-image" media="(device-width:1024px) and (device-height:1366px) and (-webkit-device-pixel-ratio:2) and (orientation:landscape)" href="splash/splash-2732x2048.png">
+<link rel="apple-touch-startup-image" media="(device-width:1032px) and (device-height:1376px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait)" href="splash/splash-2064x2752.png">
+<link rel="apple-touch-startup-image" media="(device-width:1032px) and (device-height:1376px) and (-webkit-device-pixel-ratio:2) and (orientation:landscape)" href="splash/splash-2752x2064.png">
+<link rel="stylesheet" href="style.css?v=5">
+<title>Ankhway</title>
+</head><body data-lens="idle">
+<div id="stage"><div class="shell v2 land" id="shell">
+  <div class="top">
+    <div class="lens" id="lens" aria-hidden="true"></div><div class="led r"></div><div class="led y"></div><div class="led g" id="led"></div>
+    <div class="plate"><div class="rule"></div><div class="logo" role="img" aria-label="Ankhway"></div><div class="rule"></div></div>
+    <button class="ctl menu" id="menuBtn" aria-label="Menu"><svg viewBox="0 0 34 26"><path d="M3 4h28M3 13h28M3 22h28"/></svg>MENU</button>
+    <button class="ctl camb" id="camBtn" aria-label="Camera: spot a new animal"><svg viewBox="0 0 40 34"><path d="M4 9h7l3-5h12l3 5h7v21H4z"/><circle cx="20" cy="19" r="7"/></svg>CAMERA</button>
+  </div>
+  <div class="bezel"><div class="screen" id="screen"><div id="view" data-screen="boot"><div class="bootmsg">Opening…</div></div><div id="overlay"></div></div></div>
+</div></div>
+<span id="status" hidden>starting</span>
 <input id="file" type="file" accept="image/*" hidden>
-<script src="hook.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="ort/ort.wasm.min.js"></script>
+<script src="hook.js?v=5"></script>
+<script src="ask.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body></html>

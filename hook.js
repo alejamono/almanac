@@ -1,4 +1,4 @@
-// Ankhdex hook picker (UX-SPEC section 6). Shared by tools/build-hooks.js (node) and the app (fallback).
+// Ankhway hook picker (UX-SPEC section 6). Shared by tools/build-hooks.js (node) and the app (fallback).
 // A hook is one existing sentence. Only cutting is allowed: never a new word.
 (function(root){
 'use strict';

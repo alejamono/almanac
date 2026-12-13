@@ -1,27 +1,71 @@
-// Ankhdex service worker v4 (safari filming build). Shell files live in a versioned cache; big downloads stay in almanac-v1 so nobody re-downloads the model.
-const SHELL='ankhdex-shell-v4b', DATA='almanac-v1';
-const FILES=['./','index.html','style.css','app.js','hook.js','manifest.webmanifest','icon-180.png','fonts/TimesNow-Light.woff2','fonts/TimesNow-SemiBold.woff2','brand/Ankhway_03_white.svg','brand/Ankhway_02_black.svg','ort/ort.wasm.min.js','ort/ort-wasm-simd-threaded.wasm','ort/ort-wasm-simd-threaded.mjs','data/entries.json','data/dex.json','data/hooks.json','model/manifest.json'];
-self.addEventListener('install',e=>{e.waitUntil(caches.open(SHELL).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('ankhdex-shell-')&&k!==SHELL).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
-const isShell=u=>(/\.(html|js|css|webmanifest)$/.test(u.pathname)&&!u.pathname.includes('/ort/'))||u.pathname.endsWith('/')||u.pathname.endsWith('/data/dex.json');
-// small data that can change between builds: answer from the cache at once, refresh the copy in the background
-const isFresh=u=>u.pathname.endsWith('/data/hooks.json')||u.pathname.endsWith('/data/wiki/index.json');
-const isWiki=u=>/\/data\/wiki\/[^/]+\.json$/.test(u.pathname);
-const keep=(req,r)=>{if(r&&r.ok){const c=r.clone();caches.open(DATA).then(ch=>ch.put(req,c))}return r};
+// Ankhway service worker v5.
+// SHELL (versioned): the app itself and the small data files. DATA (almanac-v1, never deleted): lens, runtime, photos, articles.
+// Everything is answered from the cache first, so the app opens at once with no signal or a bad one;
+// shell files are refreshed quietly in the background when there is a connection.
+const VERSION='v5', SHELL='ankhdex-shell-v5', DATA='almanac-v1';
+const CORE=['./','index.html','style.css','app.js','ask.js','hook.js'];
+const REST=['manifest.webmanifest','favicon.png','icon-180.png','icon-192.png','icon-512.png','icon-512-maskable.png',
+  'fonts/TimesNow-Light.woff2','fonts/TimesNow-SemiBold.woff2','brand/Ankhway_03_white.svg','brand/Ankhway_02_white.svg',
+  'data/entries.json','data/dex.json','data/hooks.json','data/cards.json','data/wiki/index.json','model/manifest.json'];
+const abs=f=>new URL(f,self.registration.scope).href;
+const SHELLSET=new Set(CORE.concat(REST).map(abs));
+const clean=u=>{const x=new URL(u);x.search='';x.hash='';return x.href};
+const isShell=u=>SHELLSET.has(clean(u));
+const put=async(cacheName,key,res)=>{try{const c=await caches.open(cacheName);await c.put(key,res)}catch(_){/* storage full: carry on without saving */}};
+
+self.addEventListener('install',e=>{e.waitUntil((async()=>{
+  // 1. keep what an older version already saved: the runtime lived in the old shell cache, which is about to be deleted
+  try{
+    const data=await caches.open(DATA);
+    for(const k of await caches.keys()){
+      if(!k.startsWith('ankhdex-shell-')||k===SHELL)continue;
+      const old=await caches.open(k);
+      for(const req of await old.keys()){
+        if(!/\/ort\//.test(req.url))continue;
+        if(await data.match(req.url))continue;
+        const r=await old.match(req);if(r)await data.put(req.url,r);
+      }
+    }
+  }catch(_){}
+  // 2. the new shell. Core files must all arrive; the rest are best effort (Pack fills any gap).
+  const c=await caches.open(SHELL);
+  const get=async f=>{const r=await fetch(new Request(abs(f),{cache:'reload'}));if(!r.ok)throw new Error(f+' '+r.status);await c.put(clean(abs(f)),r)};
+  await Promise.all(CORE.map(get));
+  await Promise.all(REST.map(f=>get(f).catch(()=>{})));
+  await self.skipWaiting();
+})())});
+
+self.addEventListener('activate',e=>{e.waitUntil((async()=>{
+  for(const k of await caches.keys())if(k.startsWith('ankhdex-shell-')&&k!==SHELL)await caches.delete(k);
+  // old copies of shell files in the data cache would shadow the new ones: remove them, keep the big downloads
+  try{const d=await caches.open(DATA);for(const req of await d.keys()){const u=clean(req.url);if(SHELLSET.has(u)||/\.(html|js|css|webmanifest)$/.test(new URL(u).pathname)&&!/\/ort\//.test(u))await d.delete(req)}}catch(_){}
+  await self.clients.claim();
+})())});
+
+const KEEP=u=>/\/data\/wiki\/[^/]+\.json$|\/data\/thumbs\/|\/ort\//.test(u.pathname); // small things worth keeping when fetched on wifi
 self.addEventListener('fetch',e=>{
-  if(e.request.method!=='GET')return;
-  const u=new URL(e.request.url);
+  const req=e.request;
+  if(req.method!=='GET')return;
+  const u=new URL(req.url);
   if(u.origin!==location.origin)return;
-  if(isShell(u)){ // network first so updates arrive; versioned shell cache first when offline (never the stale copy in almanac-v1)
-    e.respondWith(fetch(e.request).then(r=>{if(r.ok){const c=r.clone();caches.open(SHELL).then(ch=>ch.put(e.request,c))}return r})
-      .catch(()=>caches.open(SHELL).then(c=>c.match(e.request,{ignoreSearch:true})).then(r=>r||caches.match(e.request,{ignoreSearch:true}))));
-  } else if(isFresh(u)){ // cache first, refreshed behind the scenes when online
-    e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(hit=>{
-      const net=fetch(e.request).then(r=>keep(e.request,r));
+  if(isShell(req.url)||req.mode==='navigate'){
+    const key=req.mode==='navigate'&&!isShell(req.url)?abs('./'):clean(req.url);
+    e.respondWith((async()=>{
+      const c=await caches.open(SHELL),hit=await c.match(key);
+      if(hit&&self.navigator&&self.navigator.onLine===false)return hit; // no signal: make no request at all
+      const net=fetch(new Request(key,{cache:'no-cache'}))
+        .then(r=>{if(r&&r.ok&&r.type==='basic'){const copy=r.clone();return put(SHELL,key,copy).then(()=>r)}return r});
       if(hit){e.waitUntil(net.catch(()=>{}));return hit}
-      return net;
-    }));
-  } else if(isWiki(u)){ // article shards: cache first, and keep any shard fetched on wifi
-    e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(r=>r||fetch(e.request).then(x=>keep(e.request,x))));
-  } else e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(r=>r||fetch(e.request)));
+      try{return await net}catch(err){const any=await caches.match(req,{ignoreSearch:true});if(any)return any;throw err}
+    })());
+    return;
+  }
+  e.respondWith((async()=>{
+    const hit=await caches.match(req,{ignoreSearch:true});
+    if(hit)return hit;
+    const r=await fetch(req);
+    if(r&&r.ok&&r.status===200&&KEEP(u))e.waitUntil(put(DATA,req.url,r.clone()));
+    return r;
+  })());
 });
+self.addEventListener('message',e=>{if(e.data==='version'&&e.source)e.source.postMessage(VERSION)});

@@ -1,120 +1,85 @@
-# Ankhdex UX spec (v4, safari filming build)
+# Ankhway safari app: UX spec (v5)
 
-One job: point the iPad at something, one tap, a big answer and a true fun fact that reads on camera. Everything else is secondary or gone.
+One job: point the iPad at something, one tap, a big answer and true lines to say on camera. It must work with no signal.
 
-Look stays as is: aged paper spread, Times Now, Ankhway logos, forest #002f30, sand, cream, gold, plum. Landscape only (keep the "turn your iPad" page).
+Look: the approved handheld (`design/v3/`), top bar variation 2 "Cream plate": Ankhway Forest shell, cream plate with the forest-green Ankhway logo, cream buttons, green highlights. Palette: forest #002f30, sand #e7e3e0, cream #efe9dd, green #00876d, plum #814f7f, plus muted earth tones for the type badges. No bright yellow. Landscape is the main layout; portrait works too (same handheld, stacked).
 
-## 1. Screens and taps
+## 1. The shell (on every screen)
 
-Three screens in the loop, three secondary ones behind small rail icons.
+- **Camera** (round, top right): always goes back to Spot to start on a new animal.
+- **Menu** (next to it): Spot, Find, Pack, and Field data, Ask, Article when an animal is open.
+- **Lens light** (top left): grey = asleep or not packed, blinking = waking, bright green = ready, plum = failed.
 
-**A. Spot (home, always opens here)**
-- Left page: live camera viewfinder filling the page (taped photo frame). Right page: one huge round "Spot it" button, nothing else.
-- Tap 1: "Spot it" (identifies the centre of the frame), or tap the animal itself in the viewfinder (identifies a 2x crop around the tap, for distant animals). Either way it is one tap.
-- Small text link under the button: "From Photos" (file picker, for AirDropped long-lens shots). Picking a photo goes straight to identifying, no extra Identify button.
-- If the camera is refused or unavailable, the big button becomes the existing photo input with `capture="environment"`. Same flow, one extra iOS tap.
-- No zoom slider, no preview step, no hint paragraphs.
+There are no dead ends: every screen has the two shell buttons, and Find, Pack and the entry have Back.
 
-**B. Reveal (the answer)**
-- Appears straight after the tap. Left page: their photo as the taped specimen plate. Right page: name, then the hook.
-- Tap 2 (optional): "More facts" opens screen C.
-- Tap 3: "Catch it" stamps CAUGHT on the plate. Stays on the screen so the stamp is filmed.
-- "Not this?" small link shows the top 3 choices (section 5). "Spot another" (camera icon) returns to A.
+## 2. The 11 screens
 
-**C. Entry (more facts and the full article)**
-- Left page: plate, name, Latin name, type tag, status chip, "Catch it" button, Back.
-- Right page, one scroll: the hook, then Field notes (up to 5 facts, big), then Field data (size, weight, diet, habitat, range, only rows that exist), then "Full article" with the offline Wikipedia sections as tap-to-open headings (lead section open by default).
-- Same screen is used when opening from Find or Caught.
+| No. | Screen | What is on it | Where it goes |
+|---|---|---|---|
+| 01 | Spot | Live camera, big SPOT IT, From Photos, small Find and Pack | SPOT IT or a chosen photo: Identifying |
+| 02 | Identifying | The photo frozen, a scan line, "Who's there…" | Sure: Reveal. Not sure: Which one? |
+| 03 | Reveal | Photo, No., name, Latin name, type and status badges, data rows (size, weight, area, diet), SAY THIS one line at a time | More facts: entry. Not this?: Which one? Spot another: Spot |
+| 04 | Reveal, all lines | The same with every cue line listed | "One at a time" goes back to 03 |
+| 05 | Entry: Field data | Cue lines, field notes, all field data | Tabs; Back |
+| 06 | Entry: Ask | A question box, six ready questions, the answer from the article | Tabs; Back |
+| 07 | Entry: Article | The Wikipedia article, headings open on a tap | Tabs; Back |
+| 08 | Which one? | Three big choices, no percentages, None of these | A choice: Reveal. None of these: Find |
+| 09 | Find | Search by name or Latin name | A result: entry. Back: where you came from |
+| 10 | Pack | One download button, progress, what is inside, Trouble? | Back: where you came from |
+| 11 | Menu open | The menu over any screen | Close, or tap outside |
 
-**Secondary (small icons at the bottom of the rail, no labels competing with Spot)**
-- **Find**: search box and results list. Tap a row to open C. Drop the group pills.
-- **Caught**: count ("12 caught"), photo grid, tap to open C. Keep "Copy list".
-- **Pack**: one download button and one status line (section 4).
+Back from an entry returns to the reveal, or to the Find results (same search, same scroll position) if the entry was opened from Find.
 
-Shortest filmed take: tap Spot it, read the reveal, tap Catch it. Two taps.
+## 3. SAY THIS
 
-## 2. The core loop
+- Cue lines come from `data/cards.json`, loaded in the background at start. A reveal never waits for them.
+- One line at a time, big (about 41 px on an iPad Air; it shrinks to fit, never clips). Tap the panel or the triangle for the next line; after the last it starts again. Dots show where you are. "All lines" lists them; "One at a time" goes back.
+- The lines are also at the top of Entry: Field data.
+- No card: the panel shows the hook, labelled DID YOU KNOW, with the Wikipedia credit. No hook either: just the name and data.
 
-1. Point the iPad. Tap once.
-2. While it thinks (target under 3 s): the photo freezes on the left page, right page shows "Who's there…" in large italic. No progress bar, no milliseconds.
-3. Reveal: name plus one hook line (section 6). Nothing invented.
-4. "More facts" for the notes, data and full offline article.
-5. "Catch it": the plum CAUGHT stamp lands on the photo, with the date.
+## 4. Ask
 
-To make step 2 fast, load the model at app start in the background (not on the first Identify as now), and keep it in memory. The rail status shows "lens ready" in gold when warm. If Spot it is tapped before it is ready, show "Waking the lens…" once.
+- Offline. `askArticle(question, sections)` matches the question against that species' own article: keywords, synonym groups (diet, danger, size, where, babies, sound, speed, lifespan, behaviour, predators and more), heading boosts per intent, BM25 over paragraphs.
+- It shows the best one or two paragraphs, cut to about three sentences, word for word, with the heading and the matched words highlighted, and "Text from Wikipedia, CC BY-SA – article title".
+- Nothing matches: "Not in the article – try another word" and a button to open the Article.
+- Ready questions: What does it eat? Is it dangerous? How big? Where does it live? Babies? How long does it live?
 
-## 3. How it looks on camera
+## 5. When the lens is unsure
 
-Filmed over the shoulder from about a metre, so the test is: can a phone viewer read it in 2 to 3 seconds.
+Top guess at or above 60% of the score: straight to Reveal. Below: Which one? with the top three. "Not this?" on the reveal shows the next three guesses.
 
-- **Spot**: the viewfinder is the picture. The button is at least 220 px, forest with cream text. Nothing small on the page.
-- **Reveal**: this is the money shot.
-  - Name in Times Now SemiBold, 84 to 96 px, forest on paper, max two lines (shrink to fit long names).
-  - Latin name italic 28 px underneath, type tag beside it. No dex number, no percentages.
-  - Hook in a gold-ruled box labelled "Did you know", 40 to 44 px, near-black ink, max 4 lines. One sentence only.
-  - Reveal moment: the plate drops in with a slight rotate, the name fades up 300 ms later, the hook 600 ms after that. Total under 1.2 s. One animation, no sound.
-  - Buttons along the bottom of the right page, 64 px tall: "Catch it" (filled forest), "More facts" (outline).
-- **Catch**: stamp is 2x the current size (about 60 px letters), plum, slams in with a quick scale from 1.6 to 1 and a tiny shake. The button changes to "Caught ✓" (tap again to undo, asks once).
-- **Entry**: body text at the current "bigger text" sizes by default (notes 22 px, data 22 px, article 21 px). Remove the bigger text toggle. Drop the ruled-line background on pages with long text so it stays readable.
-- **Contrast**: all reading text is #1f2a26 or forest on paper. Italic grey (`--ink2`) is for captions only, never for the name, hook or facts. Screen brightness note in Pack: "turn brightness to full outdoors".
+## 6. Pack and offline
 
-## 4. Cut or hide
+- "Download everything for offline" saves the lens (the chosen one), the runtime, all article shards, the cue lines, all photos, fonts and icons. About 380 MB for the Standard lens.
+- Files already saved are skipped; failed files are retried three times; progress is shown in MB. If it stops (screen lock, wifi drop), "Finish download" carries on with only what is missing.
+- The status line says "Ready for the bush ✓" or exactly how many files are missing and from which groups. "What's inside" ticks each group.
+- The screen is kept awake during the download where the iPad allows it.
+- Trouble?: Standard or Light lens, Test the lens, Restart the app, storage used and allowed, whether storage is protected from clean-up, version.
+- The version (v5) is shown small at the top of Pack.
 
-Remove from the loop entirely:
-- Preview step, zoom slider, separate Identify button, "New photo" button.
-- "Top guesses" list of 5 rows with percentages and the "(123 ms)" timing.
-- Hint paragraphs on Spot, the empty-state sketch and quote on the right page.
-- Dex numbers ("No. 0001") everywhere except small on the Caught grid.
-- "Bigger text for filming" toggle (big is the default).
-- Source and "check with your guide" paragraph on every entry: replace with one small "Source: Wikipedia" line at the foot of the article.
-- Family line, "The Antelope mammal" category line, duplicate status chip.
-- Group pills on Find, per-group pills and progress meter on Caught.
-- "0 of 1791 caught" in the rail becomes "12 caught".
-- Rail labels shrink: Spot is the only large item; Find, Caught, Pack are small icons at the bottom.
+## 7. When something goes wrong
 
-Tuck into Pack (one small screen):
-- One button: "Download everything for offline". One line: "Ready for the bush ✓ (372 MB saved)" or "Missing 14 files, tap to finish".
-- The readiness check runs by itself when Pack opens and after a download. No separate Check button.
-- Under a closed "Trouble?" fold: Standard or Light lens choice, "Test the lens" self-test, storage numbers. Standard is the default and nobody needs to see the choice.
-- If the model fails to load on Spot, show one plain line: "Lens would not load. Open Pack." and Find still works.
+| Problem | What the app says | Way out |
+|---|---|---|
+| Camera refused or missing | "The camera is off or not allowed. Take or choose a photo instead." | Big Choose a photo button, From Photos |
+| Lens will not load | "The lens would not load. Open Pack to check the download." | Open Pack, Find by name, Try again |
+| Article not saved | "Article not packed. Open Pack on wifi." | Open Pack; the rest of the entry still shows |
+| Lens not sure | Which one? | Three choices, None of these to Find |
+| iPad storage full | "The iPad ran out of storage space. Free some space…" | Free space, then Finish download; what is saved is kept |
+| Too little space before starting | "Storage looks too small…" | Free space first |
+| No signal and pack not finished | Banner on Spot | Open Pack when on wifi |
+| Photo cannot be read | "That photo could not be read. Try another one." | Stay on Spot |
 
-## 5. When the model is unsure
+## 8. Privacy and network
 
-- Confident (top guess at or above 60% of the score, tune on real photos): go straight to Reveal.
-- Unsure (below that): show "Which one?" with the top 3 only, as three big cards across the spread: reference thumbnail, name at 40 px, type tag. No percentages. Tap one and it goes to Reveal with the same animation.
-- A fourth small option: "None of these" opens Find with the keyboard up.
-- On Reveal, "Not this?" shows the same three cards (guesses 2 to 4).
-- Good on camera too: "is it a kudu or a nyala?" is content.
+Photos stay in memory for the current spot only. Nothing is written to storage and nothing is uploaded. Once packed and offline the app makes no network requests. No outside addresses, fonts or scripts.
 
-## 6. Choosing the hook
+## 9. What was removed in v5
 
-The hook is one existing sentence. Never written, never paraphrased, never merged from two sentences.
+The collection feature (button, stamp, counter, tab, list) is gone, and its old storage is deleted at start (the lens choice is kept). The mushroom images are gone. The old app name is gone: the app is called Ankhway everywhere. The "turn your iPad sideways" page is replaced by the portrait layout.
 
-Candidates, in order of preference: `facts` in entries.json and `notes` in dex.json, the `sum` sentences after the first, `flav`, then lead-section sentences of the wiki article.
+## 10. Data rules
 
-Score each candidate sentence, highest wins:
-- +3 has a number with a unit or a count (kg, m, km/h, litres, years, "230 L", "up to 40").
-- +3 has a superlative or record word (largest, fastest, tallest, heaviest, only, sole, longest, most, oldest, deadliest, rarest).
-- +2 has a surprising verb or behaviour (kill, spit, sprint, swallow, mimic, pronk, bury, steal, sleep, dive, fake, venom, poison).
-- +1 has an origin or name story ("name comes from", "known as", "called").
-- −3 is taxonomy or admin (described by, subspecies, genus, family, IUCN, classified, synonym, listed as).
-- −2 is only where it lives ("native to", "found in", "inhabits") with no number.
-- −2 starts with a dangling reference (This, These, However, Also, Both) that needs the sentence before it.
-- Length: must be 40 to 150 characters after trimming. Longer ones are out unless they can be trimmed.
-
-Allowed trims (cutting only, no new words): drop bracketed unit conversions "(330 lb)"; cut at a semicolon or at ", with" / ", and" if what is left is a full sentence within the length. A leading "It" or "They" stays as written (the name sits right above it, so "It is the largest living terrestrial animal" reads fine).
-
-Fallback: if nothing scores above 0, use the first sentence of `sum` (trimmed the same way). If there is no text at all (47 entries have none), show no hook box, just the name and "More facts".
-
-Do it at build time: write the result into dex.json as `hook` so the 1,791 lines can be skimmed for bad picks before the trip. The app only reads `hook`; the same rules run in the app as a fallback when the field is missing.
-
-Example (elephant): "It is the largest living terrestrial animal." (trimmed at ", with"). Next best: "The average adult consumes about 150 kg of vegetation and 230 L of water each day."
-
-## 7. Wiki articles and the download budget
-
-- Shards `data/wiki/NNN.json` are fetched only when an entry is opened (screen C), kept in memory for the session, and served cache-first by the service worker from `almanac-v1`.
-- Reveal never waits on a shard: the hook comes from dex.json.
-- Pack adds every shard to the download list and the readiness check.
-- If a shard is missing offline, the article block says "Article not packed. Open Pack on wifi." and the rest of the entry still shows.
-- Budget for Standard: lens 306 MB + lens tables 11 MB + runtime 11 MB + thumbnails 39 MB + data 2 MB = about 370 MB today. Wiki shards must stay under 70 MB to hold the 450 MB line (text only, no images, no reference lists).
-- The Light lens files are not downloaded unless chosen under "Trouble?".
+- A hook is one existing article sentence, never written or paraphrased (see `hook.js`).
+- A plant-eater diet label that contradicts the diet text is dropped (`tools/fix-data-v5.py`), for example the lilac-breasted roller.
+- Article text, notes and hooks always carry the Wikipedia CC BY-SA credit.
