@@ -1,9 +1,9 @@
 'use strict';
-// Ankhway v5: offline safari species identifier. Design v3, top bar "Cream plate".
+// Ankhway v6: offline safari species identifier. Design v3, top bar "Cream plate".
 // Photos never leave memory: nothing about a photo is written to localStorage, IndexedDB or Cache Storage, and nothing is uploaded.
-const VERSION='v5', SHELL_CACHE='ankhdex-shell-v5', DATA_CACHE='almanac-v1'; // cache names are internal keys, never shown
+const VERSION='v6', SHELL_CACHE='ankhdex-shell-v6', DATA_CACHE='almanac-v1'; // cache names are internal keys, never shown
 const $=s=>document.querySelector(s), view=$('#view'), overlay=$('#overlay'), shell=$('#shell'), statusEl=$('#status');
-let E=[], byId={}, DX={}, HK={}, CARDS=null, model=null, modelP=null;
+let E=[], byId={}, DX={}, HK={}, NK={}, CARDS=null, model=null, modelP=null;
 const MODELS={l14:{label:'Standard lens (306 MB, most accurate)',size:306,D:768},b16:{label:'Light lens (87 MB, use if Standard crashes)',size:87,D:512}};
 const cfg=()=>{try{const c=JSON.parse(localStorage.getItem('almanac-cfg')||'{}');return {model:MODELS[c.model]?c.model:'l14'}}catch(_){return {model:'l14'}}};
 const setCfg=o=>{try{localStorage.setItem('almanac-cfg',JSON.stringify({...cfg(),...o}))}catch(_){}};
@@ -38,9 +38,9 @@ document.addEventListener('focusout',()=>setTimeout(()=>scrollTo(0,0),50)); // i
 function fit(el,min,over,step){if(!el)return;el.style.fontSize='';let px=parseFloat(getComputedStyle(el).fontSize);while(px>min&&over(el,px)){px-=step||2;el.style.fontSize=px+'px'}}
 
 // ---------- lens status (LED on the shell) ----------
-const LENSTXT={idle:'LENS ASLEEP',warming:'WAKING LENS…',ready:'LENS READY',fail:'LENS FAILED',unpacked:'LENS NOT PACKED'};
+const LENSTXT={stuck:'LENS ASLEEP',idle:'LENS ASLEEP',warming:'WAKING LENS…',ready:'LENS READY',fail:'LENS FAILED',unpacked:'LENS NOT PACKED'};
 let lensState='idle';
-function setLens(s){lensState=s;document.body.dataset.lens=s==='unpacked'?'idle':s;statusEl.textContent=s;const el=$('#lenstxt');if(el)el.textContent=LENSTXT[s]}
+function setLens(s){lensState=s;document.body.dataset.lens=s==='unpacked'||s==='stuck'?'idle':s;statusEl.textContent=s;const el=$('#lenstxt');if(el)el.textContent=LENSTXT[s]}
 
 // ---------- model ----------
 let MAN=null;
@@ -59,11 +59,16 @@ async function fetchModelBuf(name,onp){
 }
 const f32=async u=>{const r=await fetch(u);if(!r.ok)throw new Error('missing '+u);return new Float32Array(await r.arrayBuffer())};
 let loadProg=null; // listeners for the load percentage
+// If the iPad kills the page while the lens loads (too little memory), the count below survives. After two such
+// starts the lens is no longer woken automatically, so the app still opens and the Light lens can be chosen.
+const TRYKEY='ankhway-lens-try';
+const lensTries=()=>{try{return +localStorage.getItem(TRYKEY)||0}catch(_){return 0}};
+const lensTry=done=>{try{if(done)localStorage.removeItem(TRYKEY);else localStorage.setItem(TRYKEY,String(lensTries()+1))}catch(_){}};
 // One shared load: started at boot so the first Spot is fast, kept in memory after that.
 function loadModel(){
   const name=cfg().model;
   if(modelP&&modelP.name===name)return modelP;
-  model=null;
+  model=null;lensTry(false);
   const p=(async()=>{
     if(typeof ort==='undefined')throw new Error('runtime missing');
     ort.env.wasm.wasmPaths=new URL('ort/',location.href).href;ort.env.wasm.numThreads=1;
@@ -77,7 +82,7 @@ function loadModel(){
     const sess=await ort.InferenceSession.create(buf,{executionProviders:['wasm'],graphOptimizationLevel:'basic'});
     const m={name,sess,C,Tn,hasI,D};if(modelP===p)model=m;return m;
   })();
-  p.name=name;modelP=p;p.catch(()=>{if(modelP===p)modelP=null});
+  p.name=name;modelP=p;p.then(()=>lensTry(true),()=>{lensTry(true);if(modelP===p)modelP=null});
   return p;
 }
 function warm(){
@@ -121,7 +126,6 @@ const MIC={
   find:'<svg viewBox="0 0 36 36"><circle cx="15" cy="15" r="10"/><path d="M23 23l9 9"/></svg>',
   pack:'<svg viewBox="0 0 36 36"><path d="M18 4v18M10 15l8 8 8-8M5 30h26"/></svg>',
   data:'<svg viewBox="0 0 36 36"><path d="M6 8h24M6 18h24M6 28h24"/></svg>',
-  ask:'<svg viewBox="0 0 36 36"><path d="M12 13a6 6 0 1 1 9 5c-2 1.300-3 2.500-3 5M18 30v.5"/></svg>',
   art:'<svg viewBox="0 0 36 36"><path d="M8 4h20v28H8zM13 11h10M13 17h10M13 23h6"/></svg>'
 };
 const CONF=0.6; // top guess at or above this share of the score goes straight to the reveal
@@ -131,7 +135,10 @@ const typeBadge=(e,cls)=>'<span class="badge g-'+esc(e.g)+' '+(cls||'')+'">'+(IC
 const STCLS=[[/critically/i,'s-cr'],[/endangered/i,'s-en'],[/vulnerable/i,'s-vu'],[/near threatened/i,'s-nt'],[/least concern/i,'s-lc']];
 const stBadge=(st,cls)=>{if(!st)return '';const m=STCLS.find(x=>x[0].test(st)),c=m?m[1]:'s-dd';return '<span class="badge st '+c+' '+(cls||'')+'">'+(/s-(cr|en|vu)/.test(c)?'▲ ':'')+esc(st)+'</span>'};
 const thumbSrc=e=>e.t?'data/thumbs/'+e.i+'.jpg':'';
-const photoBox=(src,lazy)=>src?'<div class="photo"><img '+(lazy?'loading="lazy" ':'')+'src="'+src+'" alt="" onerror="this.parentNode.classList.add(\'none\');this.remove()"></div>':'<div class="photo none"></div>';
+const nk=id=>NK&&NK[id]&&NK[id].nick?NK[id]:null; // special animals: nickname, ribbon, photo credit (data/nicknames.json)
+const ribbon=n=>n?'<span class="ribbon">★ '+esc(n.badge||'Favourite')+'</span>':'';
+const realName=(n,e,id)=>n?'<div class="real" id="'+id+'"><small>Real name</small>'+esc(e.c)+'</div>':'';
+const photoBox=(src,lazy,cls,extra)=>src?'<div class="photo'+(cls?' '+cls:'')+'"'+(/\bfit\b/.test(cls||'')?' style="--bg:url('+src+')"':'')+'>'+(extra||'')+'<img '+(lazy?'loading="lazy" ':'')+'src="'+src+'" alt="" onerror="this.parentNode.classList.add(\'none\');this.remove()"></div>':'<div class="photo none"></div>';
 const hookFor=e=>{if(e.i in HK)return HK[e.i];try{return Hook.pick(e,dx(e))}catch(_){return ''}}; // hooks.json first, same rules in the app when it is missing
 const cardsFor=id=>{const c=CARDS&&CARDS[id];return Array.isArray(c)?c.filter(x=>typeof x==='string'&&x.trim()):[]};
 const UNITS=[[/\bcentimet(?:er|re)s?\b/g,'cm'],[/\bmillimet(?:er|re)s?\b/g,'mm'],[/\bkilomet(?:er|re)s?\b/g,'km'],[/\bmet(?:er|re)s?\b/g,'m'],[/\bkilograms?\b/g,'kg'],[/\bgrams?\b/g,'g'],[/\btonnes?\b/g,'t']];
@@ -140,7 +147,7 @@ const sizeSplit=s=>{const t=units(s),m=t.match(/^(.*?\d\s*(?:mm|cm|m|km|kg|g|t))
 const dietLine=d=>[d.diet,d.dietTxt].filter(Boolean).join(': ');
 
 let cur=null;            // the photo being worked on: {img,photo,top,id,say}. Memory only.
-let openId=null, openFrom='reveal'; // the animal that is open (menu shows Field data / Ask / Article)
+let openId=null, openFrom='reveal'; // the animal that is open (menu shows Field data / Article)
 let seq=0;
 let here={name:'spot',render:()=>viewSpot()}, ret={find:null,pack:null}; // where we are, and where Back from Find or Pack returns to
 const findSt={q:'',scroll:0};
@@ -152,23 +159,37 @@ function paint(name,html,place){
 }
 
 // ---------- camera ----------
+// One camera stream for the whole app session. iPadOS wants permission again every time a Home Screen app
+// requests the camera, so the stream is requested once and kept: leaving Spot only drops the <video>, never the tracks.
+// It is requested again only if there is no stream or iPadOS has ended it, and only when Spot is on screen.
 let stream=null, camP=null, camErr=false;
+const CAMKEY='ankhway-cam';
+const camDenied=()=>{try{return localStorage.getItem(CAMKEY)==='denied'}catch(_){return false}};
+const setDenied=on=>{try{if(on)localStorage.setItem(CAMKEY,'denied');else localStorage.removeItem(CAMKEY)}catch(_){}};
+const camLive=()=>!!stream&&stream.getVideoTracks().some(t=>t.readyState==='live');
+function camOff(){camErr=true;const f=$('#finder');if(f){f.classList.remove('live');f.classList.add('off')}const t=$('#vtag');if(t)t.textContent='CAMERA OFF'}
 function startCam(){
-  if(stream&&stream.active)return Promise.resolve(stream);
+  if(camLive())return Promise.resolve(stream);
   if(camP)return camP;
+  if(camDenied())return Promise.reject(new Error('camera refused earlier')); // no new request until "Try the live camera again"
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return Promise.reject(new Error('no camera'));
+  stream=null;
   camP=navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}}})
-    .then(s=>{stream=s;camP=null;return s},e=>{camP=null;stream=null;throw e});
+    .then(s=>{stream=s;camP=null;
+      s.getVideoTracks().forEach(t=>t.addEventListener('ended',()=>{if(stream===s&&!camLive()){stream=null;if($('#cam'))camOff()}})); // SPOT IT then uses the iPad camera; the next visit to Spot requests it once
+      return s},e=>{camP=null;stream=null;if(e&&(e.name==='NotAllowedError'||e.name==='SecurityError'))setDenied(true);throw e});
   return camP;
 }
-function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stopCam();else if($('#cam'))attachCam()});
+// coming back to the app: carry on with the same stream. Request it again only if it has ended and Spot is showing.
+document.addEventListener('visibilitychange',()=>{if(document.hidden||!$('#cam'))return;if(camLive()){const v=$('#cam');if(v.srcObject!==stream)v.srcObject=stream;v.play().catch(()=>{})}else if(!camErr)attachCam()});
 function attachCam(){
-  startCam().then(s=>{camErr=false;const v=$('#cam');if(!v)return;v.srcObject=s;v.play().catch(()=>{});const f=$('#finder');if(f){f.classList.remove('off');f.classList.add('live')}const t=$('#vtag');if(t)t.textContent='LIVE CAMERA'},
-    ()=>{camErr=true;const f=$('#finder');if(f)f.classList.add('off');const t=$('#vtag');if(t)t.textContent='CAMERA OFF'});
+  startCam().then(s=>{camErr=false;const v=$('#cam');if(!v)return;if(v.srcObject!==s)v.srcObject=s;v.play().catch(()=>{});const f=$('#finder');if(f){f.classList.remove('off');f.classList.add('live')}const t=$('#vtag');if(t)t.textContent='LIVE CAMERA'},
+    ()=>camOff());
 }
-const fileEl=$('#file');
-function pickFile(capture){if(capture)fileEl.setAttribute('capture','environment');else fileEl.removeAttribute('capture');fileEl.click()}
+// two hidden inputs: #file opens the photo library, #snap opens the iPad's own camera (no permission question, full-size photo)
+const fileEl=$('#file'), snapEl=$('#snap');
+function pickFile(capture){(capture&&snapEl?snapEl:fileEl).click()}
+if(snapEl)snapEl.onchange=ev=>fileEl.onchange(ev);
 fileEl.onchange=async ev=>{
   const f=ev.target.files[0];if(!f)return;
   const url=URL.createObjectURL(f),img=new Image();img.src=url;
@@ -182,6 +203,7 @@ function toast(msg){const el=$('#spotmsg');if(el){el.textContent=msg;el.hidden=f
 let packState=null; // last readiness check
 function bannerText(){
   if(lensState==='fail')return ['The lens would not load. Open Pack to check the download.','Open Pack'];
+  if(lensState==='stuck')return ['The lens did not finish waking the last two times. Tap SPOT IT to try again, or open Pack, then Trouble?, and pick the Light lens.','Open Pack'];
   if(packState&&packState.missing>0)return [navigator.onLine===false?'No signal, and the offline pack is not finished. Open Pack when you are on wifi.':'Not packed for offline yet. Open Pack on wifi before you leave.','Open Pack'];
   return null;
 }
@@ -191,20 +213,20 @@ function viewSpot(){
   paint('spot','<div class="banner" id="banner" hidden><p></p><button class="btn" id="bpack">Open Pack</button></div>'+
     '<div class="cam"><div class="view" id="finder"><video id="cam" playsinline muted autoplay></video><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i><div class="ret"></div>'+
     '<div class="vtag"><i></i><span id="vtag">LIVE CAMERA</span></div>'+
-    '<div class="camoff"><div>The camera is off or not allowed.<br>Take or choose a photo instead.</div><button class="btn pri" id="choose">Choose a photo</button></div></div>'+
+    '<div class="camoff"><div>The camera is off or not allowed.<br>Use the iPad camera instead: tap below, take the photo, then Use Photo.</div><button class="btn pri" id="choose">iPad camera</button></div></div>'+
     '<div class="side"><div class="ready"><i></i><span id="lenstxt">'+LENSTXT[lensState]+'</span></div><button class="spot" id="spot">SPOT<br>IT</button>'+
-    '<div class="col"><button class="link" id="photos">From Photos</button><div class="sub" id="spotmsg" hidden></div>'+
+    '<div class="col"><button class="btn snapb" id="ipadcam">'+MIC.cam+'iPad camera</button><button class="link" id="photos">From Photos</button><div class="sub" id="spotmsg" hidden></div>'+
     '<div class="mini"><button class="btn" id="tofind">⌕ Find</button><button class="btn" id="topack">▤ Pack</button></div></div></div></div>',
     {name:'spot',render:()=>viewSpot()});
   const v=$('#cam');v.muted=true;v.setAttribute('playsinline','');
   if(camErr)$('#finder').classList.add('off');
   attachCam();paintBanner();
-  $('#spot').onclick=()=>{const v=$('#cam');if(stream&&stream.active&&v&&v.videoWidth)identify(v);else pickFile(true)};
-  $('#choose').onclick=()=>pickFile(true);
+  $('#spot').onclick=()=>{const v=$('#cam');if(camLive()&&v&&v.videoWidth)identify(v);else pickFile(true)};
+  $('#choose').onclick=$('#ipadcam').onclick=()=>pickFile(true);
   $('#photos').onclick=()=>pickFile(false);
   $('#tofind').onclick=()=>goSide('find');$('#topack').onclick=()=>goSide('pack');$('#bpack').onclick=()=>goSide('pack');
 }
-// ---------- 02 Identifying. One tap: freeze the frame, think, then reveal or ask "Which one?" ----------
+// ---------- 02 Identifying. One tap: freeze the frame, think, then reveal or "Which one?" ----------
 async function identify(src){
   const my=++seq,t0=performance.now();
   const w=src.videoWidth||src.naturalWidth||src.width,h=src.videoHeight||src.naturalHeight||src.height;
@@ -290,9 +312,9 @@ function fitReveal(){
 function reveal(id,anim){
   const e=byId[id];if(!e||!cur)return viewSpot();
   seq++;if(cur.id!==id)cur.say=null;cur.id=id;openId=id;openFrom='reveal';
-  const d=dx(e);
-  paint('reveal','<div class="upper"><div class="pcol">'+photoBox(cur.photo||thumbSrc(e))+'<div class="no">'+num(e)+'</div></div>'+
-    '<div class="info" id="info"><h1 id="rname">'+esc(e.c)+'</h1><div class="latin">'+esc(e.s)+'</div><div class="badges">'+typeBadge(e)+stBadge(d.status)+'</div>'+revealRows(e)+'</div></div>'+
+  const d=dx(e),n=nk(id);
+  paint('reveal','<div class="upper"><div class="pcol">'+photoBox(cur.photo||thumbSrc(e),false,n?(cur.photo?'fav':'fav fit'):'',ribbon(n))+'<div class="no">'+num(e)+'</div></div>'+
+    '<div class="info" id="info"><h1 id="rname">'+esc(n?n.nick:e.c)+'</h1>'+realName(n,e,'rreal')+'<div class="latin">'+esc(e.s)+'</div><div class="badges">'+typeBadge(e)+stBadge(d.status)+'</div>'+revealRows(e)+'</div></div>'+
     sayHTML(e)+
     '<div class="btns"><button class="btn" id="more">More facts</button><button class="btn" id="notthis">Not this?</button><button class="btn pri" id="again">Spot another</button></div>',
     {name:'reveal',render:()=>reveal(id,false)});
@@ -326,8 +348,8 @@ async function article(id){
 const SKIPSEC=/^(references|external links|see also|further reading|notes|bibliography|citations|sources|footnotes|literature|gallery)$/i;
 const wikiAttr=a=>'Text from Wikipedia, CC BY-SA'+(a&&a.t?' – '+esc(a.t):'');
 
-// ---------- 05/06/07 Entry: Field data, Ask, Article ----------
-const TABS=[['data','Field data'],['ask','Ask'],['art','Article']];
+// ---------- 05/06 Entry: Field data, Article ----------
+const TABS=[['data','Field data'],['art','Article']];
 let entryTab='data';
 function fitEntry(){fit($('#ename'),17,(el,px)=>el.scrollHeight>px*1.1*3+2||el.scrollWidth>el.clientWidth+1,1)}
 function entryBack(){if(openFrom==='find')viewFind();else if(cur&&cur.id)reveal(cur.id,false);else viewSpot()}
@@ -335,10 +357,11 @@ function openEntry(id,o){
   id=+id;const e=byId[id];if(!e)return;
   o=o||{};seq++;
   if(o.from)openFrom=o.from;
-  openId=id;entryTab=o.tab||'data';
-  const d=dx(e),mine=cur&&cur.id===id&&cur.photo;
+  openId=id;entryTab=o.tab==='art'?'art':'data';
+  const d=dx(e),mine=cur&&cur.id===id&&cur.photo,n=nk(id);
   paint('entry','<div class="strip"><button class="btn" id="back">◀ Back</button>'+TABS.map(t=>'<button class="btn tab '+(t[0]===entryTab?'on':'')+'" data-tab="'+t[0]+'">'+t[1]+'</button>').join('')+'<span class="r">'+num(e)+'</span></div>'+
-    '<div class="entry"><div class="left">'+photoBox(mine||thumbSrc(e))+'<h2 id="ename">'+esc(e.c)+'</h2><div class="latin">'+esc(e.s)+'</div><div class="badges">'+typeBadge(e)+stBadge(d.status)+'</div>'+
+    '<div class="entry"><div class="left">'+photoBox(mine||thumbSrc(e),false,n?'fav':'',ribbon(n))+'<h2 id="ename">'+esc(n?n.nick:e.c)+'</h2>'+realName(n,e,'ereal')+'<div class="latin">'+esc(e.s)+'</div><div class="badges">'+typeBadge(e)+stBadge(d.status)+'</div>'+
+    (n&&n.credit&&!mine?'<div class="attr credit" id="ecredit">'+esc(n.credit)+'</div>':'')+
     '<div class="back2">◀ Back returns to '+(openFrom==='find'?'Find':'the reveal')+'.<br>New animal: Camera button, top right.</div></div>'+
     '<div class="box page scroll" id="page"></div></div>',
     {name:'entry',render:()=>openEntry(id,{tab:entryTab})});
@@ -346,7 +369,7 @@ function openEntry(id,o){
   fitEntry();
   $('#back').onclick=entryBack;
   view.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{if(b.dataset.tab!==entryTab)openEntry(id,{tab:b.dataset.tab})});
-  ({data:tabData,ask:tabAsk,art:tabArticle})[entryTab](e);
+  ({data:tabData,art:tabArticle})[entryTab](e);
 }
 function tabData(e){
   const d=dx(e),L=cardsFor(e.i),hk=hookFor(e),pg=$('#page');
@@ -372,47 +395,6 @@ function tabData(e){
     (rows.length||wide?'<h3>Field data</h3><div class="fd">'+rows.map(r=>'<div><b>'+r[0]+'</b><span>'+esc(r[1])+'</span></div>').join('')+wide+'</div>':'')+
     (!L.length&&!fromWiki&&!rows.length&&!wide?'<p class="note">No notes saved for this one yet. Try the Article tab.</p>':'')+
     (fromWiki?'<p class="attr">Notes are text from Wikipedia, CC BY-SA.</p>':'');
-}
-const ASKCHIPS=['What does it eat?','Is it dangerous?','How big?','Where does it live?','Babies?','How long does it live?'];
-function markWords(text,words){
-  let h=esc(text);
-  const ws=(words||[]).filter(w=>w&&w.length>1).sort((a,b)=>b.length-a.length).map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
-  if(!ws.length)return h;
-  return h.replace(new RegExp('(^|[^A-Za-z0-9&;])('+ws.join('|')+')(?![A-Za-z0-9])','gi'),'$1<mark>$2</mark>');
-}
-function tabAsk(e){
-  const pg=$('#page'),id=e.i;
-  pg.innerHTML='<h3>Ask this animal</h3><div class="askin"><label class="field"><input id="askq" type="search" placeholder="type a question" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></label><button class="btn pri" id="askgo">Ask</button></div>'+
-    '<div class="qchips">'+ASKCHIPS.map(c=>'<button>'+c+'</button>').join('')+'</div><div id="askout"><p class="note" id="askwait">Opening the article…</p></div>';
-  let art=null,state='wait';
-  const out=$('#askout');
-  const run=q=>{
-    if($('#page')!==pg)return;
-    pg.querySelectorAll('.qchips button').forEach(b=>b.classList.toggle('on',b.textContent===q));
-    if(state==='wait'){out.innerHTML='<p class="note">Opening the article…</p>';pending=q;return}
-    if(state==='missing'){out.innerHTML='<div class="fallback" id="asknone"><p>Article not packed. Open Pack on wifi.</p><button class="btn" id="askpack">Open Pack</button></div>';$('#askpack').onclick=()=>goSide('pack');return}
-    if(state==='none'){out.innerHTML='<div class="fallback" id="asknone"><p>No article saved for this one, so there is nothing to ask. The Field data tab has what we know.</p></div>';return}
-    if(!String(q||'').trim()){out.innerHTML='';return}
-    const t0=performance.now(),r=askArticle(q,art.s),ms=performance.now()-t0;
-    out.dataset.ms=ms.toFixed(2);
-    if(!r.hits.length){
-      out.innerHTML='<div class="fallback" id="asknone"><p>Not in the article – try another word</p><button class="btn" id="askart">Open the article</button></div><p class="attr">'+wikiAttr(art)+'</p>';
-      $('#askart').onclick=()=>openEntry(id,{tab:'art'});return;
-    }
-    out.innerHTML=r.hits.map(h=>'<div class="ans"><div class="h"><b>'+esc(h.heading||'Introduction')+'</b><span>from the article, word for word</span></div><p>'+markWords(h.text,h.words)+'</p><div class="attr">'+wikiAttr(art)+'</div></div>').join('<div style="height:10px"></div>');
-    pg.scrollTop=0;
-  };
-  let pending=null;
-  const go=()=>{const q=$('#askq').value;run(q);$('#askq').blur()};
-  $('#askgo').onclick=go;
-  $('#askq').onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();go()}};
-  pg.querySelectorAll('.qchips button').forEach(b=>b.onclick=()=>{$('#askq').value=b.textContent;run(b.textContent)});
-  article(id).then(a=>{
-    if(!a||!a.s||!a.s.length){state='none'}else{art=a;state='ok'}
-  },()=>{state='missing'}).then(()=>{
-    if($('#page')!==pg)return;
-    if(state==='ok'){if(pending!=null)run(pending);else out.innerHTML=''}else run(pending||'');
-  });
 }
 async function tabArticle(e){
   const pg=$('#page'),id=e.i;pg.classList.add('art');
@@ -456,9 +438,9 @@ const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 let FINDIX=null;
 function viewFind(focus){
   seq++;
-  if(!FINDIX)FINDIX=E.map(e=>[norm(e.c),norm(e.s),e]);
+  if(!FINDIX)FINDIX=E.map(e=>{const n=nk(e.i);return [(n?norm(n.nick)+' ':'')+norm(e.c),norm(e.s),e]}); // nicknames are searchable too
   paint('find','<div class="strip"><button class="btn" id="back">◀ Back</button><span class="ttl">FIND</span><span class="r note" id="cnt"></span></div>'+
-    '<div class="askin findin"><label class="field">⌕<input type="search" id="q" placeholder="kudu, roller, baobab…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></label><button class="btn" id="clear">✕ Clear</button></div>'+
+    '<div class="qrow findin"><label class="field">⌕<input type="search" id="q" placeholder="kudu, roller, baobab…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></label><button class="btn" id="clear">✕ Clear</button></div>'+
     '<div class="results scroll" id="list"></div>',
     {name:'find',render:()=>viewFind()});
   const q=$('#q'),list=$('#list');
@@ -470,7 +452,7 @@ function viewFind(focus){
       r=r.map((x,i)=>[rank(x),i,x]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2])}
     $('#cnt').textContent=(s?r.length+' found in ':'')+E.length.toLocaleString('en-GB')+' species';
     const MAX=80;
-    list.innerHTML=r.length?r.slice(0,MAX).map(x=>{const e=x[2];return '<button class="res" data-id="'+e.i+'">'+photoBox(thumbSrc(e),true)+'<div class="t"><h2>'+esc(e.c)+'</h2><div class="latin">'+esc(e.s)+'</div>'+typeBadge(e,'sm')+'</div><span class="n">'+num(e)+'</span></button>'}).join('')+
+    list.innerHTML=r.length?r.slice(0,MAX).map(x=>{const e=x[2],n=nk(e.i);return '<button class="res" data-id="'+e.i+'">'+photoBox(thumbSrc(e),true,n?'fav':'',ribbon(n))+'<div class="t"><h2>'+esc(n?n.nick:e.c)+'</h2>'+realName(n,e,'')+'<div class="latin">'+esc(e.s)+'</div>'+typeBadge(e,'sm')+'</div><span class="n">'+num(e)+'</span></button>'}).join('')+
       (r.length>MAX?'<p class="note more">'+(r.length-MAX)+' more. Keep typing to narrow it down.</p>':'')
       :'<p class="note more" id="nores">Nothing matches “'+esc(q.value.trim())+'”. Try part of the name, or the Latin name.</p>';
     if(!keep){list.scrollTop=0;findSt.scroll=0}
@@ -486,9 +468,9 @@ function viewFind(focus){
 }
 
 // ---------- 10 Pack: everything for offline ----------
-const APPFILES=['./','index.html','style.css','app.js','ask.js','hook.js','manifest.webmanifest','favicon.png','icon-180.png','icon-192.png','icon-512.png','icon-512-maskable.png','fonts/TimesNow-Light.woff2','fonts/TimesNow-SemiBold.woff2','brand/Ankhway_03_white.svg','brand/Ankhway_02_white.svg'];
+const APPFILES=['./','index.html','style.css','app.js','hook.js','manifest.webmanifest','favicon.png','icon-180.png','icon-192.png','icon-512.png','icon-512-maskable.png','fonts/TimesNow-Light.woff2','fonts/TimesNow-SemiBold.woff2','brand/Ankhway_03_white.svg','brand/Ankhway_02_white.svg'];
 const ORTFILES=['ort/ort.wasm.min.js','ort/ort-wasm-simd-threaded.wasm','ort/ort-wasm-simd-threaded.mjs'];
-const SMALL=/data\/(hooks|dex|entries|cards)\.json$|data\/wiki\/index\.json$|model\/manifest\.json$/; // small data is refreshed by every download
+const SMALL=/data\/(hooks|dex|entries|cards|nicknames)\.json$|data\/wiki\/index\.json$|model\/manifest\.json$/; // small data is refreshed by every download
 const inShell=f=>APPFILES.includes(f)||SMALL.test(f);
 const pathOf=f=>new URL(f,location.href).pathname;
 async function packGroups(){
@@ -498,8 +480,8 @@ async function packGroups(){
   const nArt=WIX&&shards?Object.keys((await WIX).map).length:0;
   return [
     {k:'lens',name:'Lens model',sub:'Names what the camera sees',files:[...ORTFILES,'model/manifest.json',`model/${m}_text.bin`,`model/${m}_refs.bin`,...(man&&man[m]?man[m].map(x=>'model/'+x.f):[`model/${m}_int8.onnx.p0`])]},
-    {k:'data',name:'Species data',sub:E.length.toLocaleString('en-GB')+' species: size, weight, area, diet, status',files:['data/entries.json','data/dex.json','data/hooks.json']},
-    {k:'wiki',name:(nArt?nArt.toLocaleString('en-GB')+' ':'')+'Wikipedia articles',sub:'For Ask and the full article',files:['data/wiki/index.json',...(shards?shards.map(f=>'data/wiki/'+f):['data/wiki/000.json'])]},
+    {k:'data',name:'Species data',sub:E.length.toLocaleString('en-GB')+' species: size, weight, area, diet, status',files:['data/entries.json','data/dex.json','data/hooks.json','data/nicknames.json']},
+    {k:'wiki',name:(nArt?nArt.toLocaleString('en-GB')+' ':'')+'Wikipedia articles',sub:'The full article for each animal',files:['data/wiki/index.json',...(shards?shards.map(f=>'data/wiki/'+f):['data/wiki/000.json'])]},
     {k:'cards',name:'Presenter lines',sub:'The Say-this cue lines',files:['data/cards.json']},
     {k:'photos',name:'Photos',sub:'Reference pictures for Find and Which one?',files:E.filter(e=>e.t).map(e=>`data/thumbs/${e.i}.jpg`)},
     {k:'app',name:'App, fonts and icons',sub:'So it opens with no signal',files:APPFILES}
@@ -648,10 +630,12 @@ function openTrouble(){
     '<h3>If something is wrong</h3><p class="note" style="font-size:17px">1. No lens or no article: come back to Pack on wifi and tap the big button. 2. The app froze: close it and open it again. 3. Spots are slow or it crashes: pick the Light lens below, then download again.</p>'+
     '<h3>Lens</h3>'+Object.entries(MODELS).map(([k,v])=>'<button class="opt '+(c.model===k?'on':'')+'" data-m="'+k+'"><i></i>'+v.label+'</button>').join('')+
     '<div class="rowb"><button class="btn" id="tst">Test the lens</button><button class="btn" id="rld">Restart the app</button></div><pre id="trep"></pre>'+
+    '<h3>Camera</h3><p class="note" id="camnote" style="font-size:17px">'+(camLive()?'The live camera is on.':camDenied()?'The live camera was refused, so the app leaves it alone. SPOT IT opens the iPad camera instead.':'The live camera is off. SPOT IT opens the iPad camera instead.')+'</p><div class="rowb"><button class="btn" id="camretry">Try the live camera again</button></div>'+
     '<h3>Storage</h3><pre id="stor">'+esc(lines.filter(Boolean).join('\n'))+'</pre></div></div>';
   overlay.classList.add('on');
   $('#dim').onclick=$('#mclose').onclick=closeOverlay;
   $('#rld').onclick=()=>location.reload();
+  $('#camretry').onclick=()=>{setDenied(false);camErr=false;closeOverlay();viewSpot()};
   overlay.querySelectorAll('[data-m]').forEach(el=>el.onclick=async()=>{setCfg({model:el.dataset.m});modelP=null;model=null;setLens('idle');await checkReady();openTrouble();if(packState&&!packState.groups[0].missing.length)warm()});
   $('#tst').onclick=async()=>{const r=$('#trep');r.textContent='Loading the lens…';try{const t0=performance.now();modelP=null;model=null;setLens('warming');loadProg=f=>{r.textContent='Loading the lens… '+Math.round(f*100)+'%'};await loadModel();loadProg=null;const t1=performance.now();
     const cv=document.createElement('canvas');cv.width=cv.height=224;const x=cv.getContext('2d');x.fillStyle='#888';x.fillRect(0,0,224,224);
@@ -670,7 +654,7 @@ function toggleMenu(){
     '<button class="mi" data-go="find">'+MIC.find+'Find<small>look up by name</small></button>'+
     '<button class="mi" data-go="pack">'+MIC.pack+'Pack<small>offline download</small></button>'+
     (e?'<div class="mdiv"><span>This animal · '+esc(e.c)+'</span></div>'+
-      '<button class="mi sub" data-go="data">'+MIC.data+'Field data</button><button class="mi sub" data-go="ask">'+MIC.ask+'Ask</button><button class="mi sub" data-go="art">'+MIC.art+'Article</button>':'')+'</div>';
+      '<button class="mi sub" data-go="data">'+MIC.data+'Field data</button><button class="mi sub" data-go="art">'+MIC.art+'Article</button>':'')+'</div>';
   overlay.classList.add('on');document.body.classList.add('menuopen');
   $('#dim').onclick=$('#mclose').onclick=closeOverlay;
   overlay.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{
@@ -714,8 +698,8 @@ async function boot(){
   layout();
   try{
     const j=(u,fb)=>fetch(u).then(r=>{if(!r.ok)throw new Error(u);return r.json()}).catch(e=>{if(fb)return fb;throw e});
-    const [a,b,h]=await Promise.all([j('data/entries.json'),j('data/dex.json',{}),j('data/hooks.json',{})]);
-    E=a;DX=b;HK=h;byId={};E.forEach(e=>byId[e.i]=e);
+    const [a,b,h,nn]=await Promise.all([j('data/entries.json'),j('data/dex.json',{}),j('data/hooks.json',{}),j('data/nicknames.json',{})]);
+    E=a;DX=b;HK=h;NK=nn&&typeof nn==='object'?nn:{};byId={};E.forEach(e=>byId[e.i]=e);
   }catch(err){
     view.dataset.screen='bootfail';
     view.innerHTML='<div class="bootmsg" id="bootfail">The species list could not be opened. Connect to wifi, then try again.<button class="btn pri" id="retry">Try again</button></div>';
@@ -729,10 +713,12 @@ async function boot(){
   try{
     const st=await checkReady();
     try{if(navigator.storage&&navigator.storage.persist&&st.have>50)navigator.storage.persist()}catch(_){}
-    if(!st.groups[0].missing.length)warm();else setLens('unpacked');
+    if(st.groups[0].missing.length)setLens('unpacked');
+    else if(lensTries()>=2){setLens('stuck');paintBanner()}
+    else warm();
   }catch(_){setLens('unpacked')}
 }
 // used by the tests and for checking any entry by number from the console; changes nothing by itself
-window.__ankhway={version:VERSION,show:id=>{cur={img:null,photo:null,top:[],id:null,say:null};reveal(+id,false)},which:ids=>{cur={img:null,photo:null,top:ids.map(i=>({id:+i,p:.3})),id:null,say:null};which(cur.top.slice(0,3),null)},say:(i,all)=>{if(cur){cur.say={i:i||0,all:!!all};here.render()}},ids:()=>E.map(e=>e.i),perf:PERF};
+window.__ankhway={version:VERSION,entry:(id,tab)=>openEntry(+id,{tab:tab||'data',from:'find'}),show:id=>{cur={img:null,photo:null,top:[],id:null,say:null};reveal(+id,false)},which:ids=>{cur={img:null,photo:null,top:ids.map(i=>({id:+i,p:.3})),id:null,say:null};which(cur.top.slice(0,3),null)},say:(i,all)=>{if(cur){cur.say={i:i||0,all:!!all};here.render()}},ids:()=>E.map(e=>e.i),perf:PERF};
 addEventListener('online',()=>paintBanner());addEventListener('offline',()=>paintBanner());
 boot();
