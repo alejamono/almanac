@@ -360,3 +360,17 @@ body[data-lens="fail"] .ready i{background:var(--t-mammal)}
 .side .btn.snapb{width:auto;height:54px;min-height:var(--tap);font-size:20px;padding:0 20px;gap:10px;white-space:nowrap}
 .snapb svg{width:26px;height:26px;flex:none;fill:none;stroke:currentColor;stroke-width:3}
 .side .col{display:flex;flex-direction:column;gap:14px;align-items:center;min-width:0}
+
+/* ---------- rarity badge (mockup): six tiers, the gem + tier name ---------- */
+.badge.rar{background:var(--rar,#6c746f);position:relative;overflow:hidden}
+.badge.rar svg{position:relative;z-index:1}
+.r-common{--rar:#6c746f}.r-uncommon{--rar:#4c8a3f}.r-rare{--rar:#2c6aa3}.r-epic{--rar:#6a3fb0}
+.r-legendary{--rar:linear-gradient(180deg,#d6b25e 0,#b98f3a 55%,#a37a2c 100%);color:var(--ink)}
+.r-mythical{--rar:linear-gradient(100deg,#d94f93 0,#b05bc9 28%,#6a8fdc 52%,#3fa99b 72%,#dc6a9c 100%);background-size:220% 100%;color:#fff;text-shadow:0 1px 0 rgba(60,15,60,.8),0 0 3px rgba(60,15,60,.45);animation:rarshift 6s ease-in-out infinite alternate}
+.r-mythical::after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);animation:rarshine 3.6s ease-in-out infinite}
+@keyframes rarshift{to{background-position:100% 0}}
+@keyframes rarshine{0%,55%{left:-60%}100%{left:130%}}
+@media (prefers-reduced-motion:reduce){.r-mythical{animation:none}.r-mythical::after{display:none}}
+.badges.sm{gap:8px;margin-top:2px}
+
+.port .info .row.txt .v{-webkit-line-clamp:4} /* v7: the diet line may run to four lines when held upright (the photo gives up the room) */

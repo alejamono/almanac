@@ -1,7 +1,7 @@
 'use strict';
-// Ankhway v6: offline safari species identifier. Design v3, top bar "Cream plate".
+// Ankhway v7: offline safari species identifier. Design v3, top bar "Cream plate".
 // Photos never leave memory: nothing about a photo is written to localStorage, IndexedDB or Cache Storage, and nothing is uploaded.
-const VERSION='v6', SHELL_CACHE='ankhdex-shell-v6', DATA_CACHE='almanac-v1'; // cache names are internal keys, never shown
+const VERSION='v7', SHELL_CACHE='ankhdex-shell-v7', DATA_CACHE='almanac-v1'; // cache names are internal keys, never shown
 const $=s=>document.querySelector(s), view=$('#view'), overlay=$('#overlay'), shell=$('#shell'), statusEl=$('#status');
 let E=[], byId={}, DX={}, HK={}, NK={}, CARDS=null, model=null, modelP=null;
 const MODELS={l14:{label:'Standard lens (306 MB, most accurate)',size:306,D:768},b16:{label:'Light lens (87 MB, use if Standard crashes)',size:87,D:512}};
@@ -136,6 +136,9 @@ const STCLS=[[/critically/i,'s-cr'],[/endangered/i,'s-en'],[/vulnerable/i,'s-vu'
 const stBadge=(st,cls)=>{if(!st)return '';const m=STCLS.find(x=>x[0].test(st)),c=m?m[1]:'s-dd';return '<span class="badge st '+c+' '+(cls||'')+'">'+(/s-(cr|en|vu)/.test(c)?'▲ ':'')+esc(st)+'</span>'};
 const thumbSrc=e=>e.t?'data/thumbs/'+e.i+'.jpg':'';
 const nk=id=>NK&&NK[id]&&NK[id].nick?NK[id]:null; // special animals: nickname, ribbon, photo credit (data/nicknames.json)
+let RAR={};
+const RGEM={Common:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/></svg>',Uncommon:'<svg viewBox="0 0 24 24"><path d="M12 2.5 21.5 12 12 21.5 2.5 12z"/></svg>',Rare:'<svg viewBox="0 0 24 24"><path d="M6.5 3.5h11L22 9.5 12 21.5 2 9.5z"/></svg>',Epic:'<svg viewBox="0 0 24 24"><path d="M6.5 3.5h11L22 9.5 12 21.5 2 9.5z"/><path d="M2 9.5h20M9 9.5l3-6 3 6-3 12z" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.4"/></svg>',Legendary:'<svg viewBox="0 0 24 24"><path d="M12 1.8l3.1 6.6 7.1.9-5.2 5 1.3 7.1L12 17.9 5.7 21.4 7 14.3l-5.2-5 7.1-.9z"/></svg>',Mythical:'<svg viewBox="0 0 24 24"><path d="M10 2c.9 5.2 2.8 7.1 8 8-5.2.9-7.1 2.8-8 8-.9-5.2-2.8-7.1-8-8 5.200-.9 7.100-2.800 8-8zM19 14c.4 2.300 1.200 3.100 3.500 3.500-2.300.4-3.100 1.200-3.500 3.500-.4-2.300-1.200-3.100-3.500-3.500 2.300-.4 3.100-1.200 3.500-3.500z"/></svg>'};
+const rarBadge=(e,cls)=>{const t=RAR[e.i];return t&&RGEM[t]?'<span class="badge rar r-'+t.toLowerCase()+' '+(cls||'')+'" title="Rarity">'+RGEM[t]+esc(t)+'</span>':''};
 const ribbon=n=>n?'<span class="ribbon">★ '+esc(n.badge||'Favourite')+'</span>':'';
 const realName=(n,e,id)=>n?'<div class="real" id="'+id+'"><small>Real name</small>'+esc(e.c)+'</div>':'';
 const photoBox=(src,lazy,cls,extra)=>src?'<div class="photo'+(cls?' '+cls:'')+'"'+(/\bfit\b/.test(cls||'')?' style="--bg:url('+src+')"':'')+'>'+(extra||'')+'<img '+(lazy?'loading="lazy" ':'')+'src="'+src+'" alt="" onerror="this.parentNode.classList.add(\'none\');this.remove()"></div>':'<div class="photo none"></div>';
@@ -314,7 +317,7 @@ function reveal(id,anim){
   seq++;if(cur.id!==id)cur.say=null;cur.id=id;openId=id;openFrom='reveal';
   const d=dx(e),n=nk(id);
   paint('reveal','<div class="upper"><div class="pcol">'+photoBox(cur.photo||thumbSrc(e),false,n?(cur.photo?'fav':'fav fit'):'',ribbon(n))+'<div class="no">'+num(e)+'</div></div>'+
-    '<div class="info" id="info"><h1 id="rname">'+esc(n?n.nick:e.c)+'</h1>'+realName(n,e,'rreal')+'<div class="latin">'+esc(e.s)+'</div><div class="badges">'+typeBadge(e)+stBadge(d.status)+'</div>'+revealRows(e)+'</div></div>'+
+    '<div class="info" id="info"><h1 id="rname">'+esc(n?n.nick:e.c)+'</h1>'+realName(n,e,'rreal')+'<div class="latin">'+esc(e.s)+'</div><div class="badges">'+typeBadge(e)+stBadge(d.status)+rarBadge(e)+'</div>'+revealRows(e)+'</div></div>'+
     sayHTML(e)+
     '<div class="btns"><button class="btn" id="more">More facts</button><button class="btn" id="notthis">Not this?</button><button class="btn pri" id="again">Spot another</button></div>',
     {name:'reveal',render:()=>reveal(id,false)});
@@ -360,7 +363,7 @@ function openEntry(id,o){
   openId=id;entryTab=o.tab==='art'?'art':'data';
   const d=dx(e),mine=cur&&cur.id===id&&cur.photo,n=nk(id);
   paint('entry','<div class="strip"><button class="btn" id="back">◀ Back</button>'+TABS.map(t=>'<button class="btn tab '+(t[0]===entryTab?'on':'')+'" data-tab="'+t[0]+'">'+t[1]+'</button>').join('')+'<span class="r">'+num(e)+'</span></div>'+
-    '<div class="entry"><div class="left">'+photoBox(mine||thumbSrc(e),false,n?'fav':'',ribbon(n))+'<h2 id="ename">'+esc(n?n.nick:e.c)+'</h2>'+realName(n,e,'ereal')+'<div class="latin">'+esc(e.s)+'</div><div class="badges">'+typeBadge(e)+stBadge(d.status)+'</div>'+
+    '<div class="entry"><div class="left">'+photoBox(mine||thumbSrc(e),false,n?'fav':'',ribbon(n))+'<h2 id="ename">'+esc(n?n.nick:e.c)+'</h2>'+realName(n,e,'ereal')+'<div class="latin">'+esc(e.s)+'</div><div class="badges">'+typeBadge(e)+stBadge(d.status)+rarBadge(e)+'</div>'+
     (n&&n.credit&&!mine?'<div class="attr credit" id="ecredit">'+esc(n.credit)+'</div>':'')+
     '<div class="back2">◀ Back returns to '+(openFrom==='find'?'Find':'the reveal')+'.<br>New animal: Camera button, top right.</div></div>'+
     '<div class="box page scroll" id="page"></div></div>',
@@ -452,7 +455,7 @@ function viewFind(focus){
       r=r.map((x,i)=>[rank(x),i,x]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2])}
     $('#cnt').textContent=(s?r.length+' found in ':'')+E.length.toLocaleString('en-GB')+' species';
     const MAX=80;
-    list.innerHTML=r.length?r.slice(0,MAX).map(x=>{const e=x[2],n=nk(e.i);return '<button class="res" data-id="'+e.i+'">'+photoBox(thumbSrc(e),true,n?'fav':'',ribbon(n))+'<div class="t"><h2>'+esc(n?n.nick:e.c)+'</h2>'+realName(n,e,'')+'<div class="latin">'+esc(e.s)+'</div>'+typeBadge(e,'sm')+'</div><span class="n">'+num(e)+'</span></button>'}).join('')+
+    list.innerHTML=r.length?r.slice(0,MAX).map(x=>{const e=x[2],n=nk(e.i);return '<button class="res" data-id="'+e.i+'">'+photoBox(thumbSrc(e),true,n?'fav':'',ribbon(n))+'<div class="t"><h2>'+esc(n?n.nick:e.c)+'</h2>'+realName(n,e,'')+'<div class="latin">'+esc(e.s)+'</div><div class="badges sm">'+typeBadge(e,'sm')+rarBadge(e,'sm')+'</div></div><span class="n">'+num(e)+'</span></button>'}).join('')+
       (r.length>MAX?'<p class="note more">'+(r.length-MAX)+' more. Keep typing to narrow it down.</p>':'')
       :'<p class="note more" id="nores">Nothing matches “'+esc(q.value.trim())+'”. Try part of the name, or the Latin name.</p>';
     if(!keep){list.scrollTop=0;findSt.scroll=0}
@@ -480,7 +483,7 @@ async function packGroups(){
   const nArt=WIX&&shards?Object.keys((await WIX).map).length:0;
   return [
     {k:'lens',name:'Lens model',sub:'Names what the camera sees',files:[...ORTFILES,'model/manifest.json',`model/${m}_text.bin`,`model/${m}_refs.bin`,...(man&&man[m]?man[m].map(x=>'model/'+x.f):[`model/${m}_int8.onnx.p0`])]},
-    {k:'data',name:'Species data',sub:E.length.toLocaleString('en-GB')+' species: size, weight, area, diet, status',files:['data/entries.json','data/dex.json','data/hooks.json','data/nicknames.json']},
+    {k:'data',name:'Species data',sub:E.length.toLocaleString('en-GB')+' species: size, weight, area, diet, status',files:['data/entries.json','data/dex.json','data/hooks.json','data/nicknames.json','data/rarity.json']},
     {k:'wiki',name:(nArt?nArt.toLocaleString('en-GB')+' ':'')+'Wikipedia articles',sub:'The full article for each animal',files:['data/wiki/index.json',...(shards?shards.map(f=>'data/wiki/'+f):['data/wiki/000.json'])]},
     {k:'cards',name:'Presenter lines',sub:'The Say-this cue lines',files:['data/cards.json']},
     {k:'photos',name:'Photos',sub:'Reference pictures for Find and Which one?',files:E.filter(e=>e.t).map(e=>`data/thumbs/${e.i}.jpg`)},
@@ -698,7 +701,7 @@ async function boot(){
   layout();
   try{
     const j=(u,fb)=>fetch(u).then(r=>{if(!r.ok)throw new Error(u);return r.json()}).catch(e=>{if(fb)return fb;throw e});
-    const [a,b,h,nn]=await Promise.all([j('data/entries.json'),j('data/dex.json',{}),j('data/hooks.json',{}),j('data/nicknames.json',{})]);
+    const [a,b,h,nn,rr]=await Promise.all([j('data/entries.json'),j('data/dex.json',{}),j('data/hooks.json',{}),j('data/nicknames.json',{}),j('data/rarity.json',{})]);RAR=(rr&&rr.r)||{};
     E=a;DX=b;HK=h;NK=nn&&typeof nn==='object'?nn:{};byId={};E.forEach(e=>byId[e.i]=e);
   }catch(err){
     view.dataset.screen='bootfail';

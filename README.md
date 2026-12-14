@@ -25,7 +25,7 @@ Version 6. The design is `design/v3/`, top bar variation 2 "Cream plate". How to
 
 ## How it stays offline
 
-- Two caches. `ankhdex-shell-v6` (internal name) holds the app and the small data files and is replaced with each version. `almanac-v1` holds the big downloads (lens, runtime, photos, articles) and is never deleted, so an update does not download 380 MB again.
+- Two caches. `ankhdex-shell-v7` (internal name) holds the app and the small data files and is replaced with each version. `almanac-v1` holds the big downloads (lens, runtime, photos, articles) and is never deleted, so an update does not download 380 MB again.
 - Everything is answered from the cache first, so the app opens at once with no signal. Small files are refreshed quietly when there is a connection.
 - Pack downloads whatever is missing, skips what is saved, retries each file three times, and can be resumed with "Finish download". It lists exactly which groups are incomplete.
 - The camera is requested once per app session and the same stream is kept until the app closes (iPadOS wants permission again each time a Home Screen app requests the camera). "iPad camera" opens the iPad's own camera through a file input instead, which needs no permission. If the live camera is refused the app remembers it (`localStorage` key `ankhway-cam`) and SPOT IT uses the iPad camera; Pack > Trouble? > "Try the live camera again" clears that.

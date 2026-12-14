@@ -1,12 +1,12 @@
-// Ankhway service worker v6.
+// Ankhway service worker v7.
 // SHELL (versioned): the app itself and the small data files. DATA (almanac-v1, never deleted): lens, runtime, photos, articles.
 // Everything is answered from the cache first, so the app opens at once with no signal or a bad one;
 // shell files are refreshed quietly in the background when there is a connection.
-const VERSION='v6', SHELL='ankhdex-shell-v6', DATA='almanac-v1';
+const VERSION='v7', SHELL='ankhdex-shell-v7', DATA='almanac-v1';
 const CORE=['./','index.html','style.css','app.js','hook.js'];
 const REST=['manifest.webmanifest','favicon.png','icon-180.png','icon-192.png','icon-512.png','icon-512-maskable.png',
   'fonts/TimesNow-Light.woff2','fonts/TimesNow-SemiBold.woff2','brand/Ankhway_03_white.svg','brand/Ankhway_02_white.svg',
-  'data/entries.json','data/dex.json','data/hooks.json','data/cards.json','data/nicknames.json','data/wiki/index.json','model/manifest.json'];
+  'data/entries.json','data/dex.json','data/hooks.json','data/cards.json','data/nicknames.json','data/rarity.json','data/wiki/index.json','model/manifest.json'];
 const abs=f=>new URL(f,self.registration.scope).href;
 const SHELLSET=new Set(CORE.concat(REST).map(abs));
 const clean=u=>{const x=new URL(u);x.search='';x.hash='';return x.href};
