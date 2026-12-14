@@ -374,3 +374,7 @@ body[data-lens="fail"] .ready i{background:var(--t-mammal)}
 .badges.sm{gap:8px;margin-top:2px}
 
 .port .info .row.txt .v{-webkit-line-clamp:4} /* v7: the diet line may run to four lines when held upright (the photo gives up the room) */
+
+.photo img[src*="42042-ally"]{object-position:38% 0}
+.photo img[src*="42025-ally"]{object-position:50% 0}
+.left .photo.fav img[src*="42025-ally"],.res .photo.fav img[src*="42025-ally"]{object-position:50% 45%}

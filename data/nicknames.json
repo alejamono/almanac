@@ -1,1 +1,14 @@
-{"42042":{"nick":"Floppa","badge":"Fan favourite","credit":"Photo: Derek Keats, CC BY 2.0, Wikimedia Commons"},"42025":{"nick":"Sogga","badge":"Fan favourite","credit":"Photo: Diego Delso, CC BY-SA 4.0, Wikimedia Commons"}}
+{
+ "42042": {
+  "nick": "Floppa",
+  "badge": "Fan favourite",
+  "credit": "Photo: Ally",
+  "photo": "data/fav/42042-ally.jpg"
+ },
+ "42025": {
+  "nick": "Sogga",
+  "badge": "Fan favourite",
+  "credit": "Photo: Ally",
+  "photo": "data/fav/42025-ally.jpg"
+ }
+}

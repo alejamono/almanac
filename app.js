@@ -1,7 +1,7 @@
 'use strict';
 // Ankhway v7: offline safari species identifier. Design v3, top bar "Cream plate".
 // Photos never leave memory: nothing about a photo is written to localStorage, IndexedDB or Cache Storage, and nothing is uploaded.
-const VERSION='v7', SHELL_CACHE='ankhdex-shell-v7', DATA_CACHE='almanac-v1'; // cache names are internal keys, never shown
+const VERSION='v8', SHELL_CACHE='ankhdex-shell-v8', DATA_CACHE='almanac-v1'; // cache names are internal keys, never shown
 const $=s=>document.querySelector(s), view=$('#view'), overlay=$('#overlay'), shell=$('#shell'), statusEl=$('#status');
 let E=[], byId={}, DX={}, HK={}, NK={}, CARDS=null, model=null, modelP=null;
 const MODELS={l14:{label:'Standard lens (306 MB, most accurate)',size:306,D:768},b16:{label:'Light lens (87 MB, use if Standard crashes)',size:87,D:512}};
@@ -134,7 +134,7 @@ const num=e=>'No. '+String(dx(e).n||E.indexOf(e)+1).padStart(4,'0');
 const typeBadge=(e,cls)=>'<span class="badge g-'+esc(e.g)+' '+(cls||'')+'">'+(ICON[e.g]||'')+esc(TYPES[e.g]||e.g)+'</span>';
 const STCLS=[[/critically/i,'s-cr'],[/endangered/i,'s-en'],[/vulnerable/i,'s-vu'],[/near threatened/i,'s-nt'],[/least concern/i,'s-lc']];
 const stBadge=(st,cls)=>{if(!st)return '';const m=STCLS.find(x=>x[0].test(st)),c=m?m[1]:'s-dd';return '<span class="badge st '+c+' '+(cls||'')+'">'+(/s-(cr|en|vu)/.test(c)?'▲ ':'')+esc(st)+'</span>'};
-const thumbSrc=e=>e.t?'data/thumbs/'+e.i+'.jpg':'';
+const thumbSrc=e=>(NK&&NK[e.i]&&NK[e.i].photo)||(e.t?'data/thumbs/'+e.i+'.jpg':''); // a nickname can carry its own photo
 const nk=id=>NK&&NK[id]&&NK[id].nick?NK[id]:null; // special animals: nickname, ribbon, photo credit (data/nicknames.json)
 let RAR={};
 const RGEM={Common:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/></svg>',Uncommon:'<svg viewBox="0 0 24 24"><path d="M12 2.5 21.5 12 12 21.5 2.5 12z"/></svg>',Rare:'<svg viewBox="0 0 24 24"><path d="M6.5 3.5h11L22 9.5 12 21.5 2 9.5z"/></svg>',Epic:'<svg viewBox="0 0 24 24"><path d="M6.5 3.5h11L22 9.5 12 21.5 2 9.5z"/><path d="M2 9.5h20M9 9.5l3-6 3 6-3 12z" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.4"/></svg>',Legendary:'<svg viewBox="0 0 24 24"><path d="M12 1.8l3.1 6.6 7.1.9-5.2 5 1.3 7.1L12 17.9 5.7 21.4 7 14.3l-5.2-5 7.1-.9z"/></svg>',Mythical:'<svg viewBox="0 0 24 24"><path d="M10 2c.9 5.2 2.8 7.1 8 8-5.2.9-7.1 2.8-8 8-.9-5.2-2.8-7.1-8-8 5.200-.9 7.100-2.800 8-8zM19 14c.4 2.300 1.200 3.100 3.500 3.500-2.300.4-3.100 1.200-3.500 3.500-.4-2.300-1.200-3.100-3.500-3.500 2.300-.4 3.100-1.200 3.500-3.500z"/></svg>'};
