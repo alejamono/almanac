@@ -1,7 +1,7 @@
 'use strict';
 // Ankhway v7: offline safari species identifier. Design v3, top bar "Cream plate".
 // Photos never leave memory: nothing about a photo is written to localStorage, IndexedDB or Cache Storage, and nothing is uploaded.
-const VERSION='v8', SHELL_CACHE='ankhdex-shell-v8', DATA_CACHE='almanac-v1'; // cache names are internal keys, never shown
+const VERSION='v9', SHELL_CACHE='ankhdex-shell-v9', DATA_CACHE='almanac-v1'; // cache names are internal keys, never shown
 const $=s=>document.querySelector(s), view=$('#view'), overlay=$('#overlay'), shell=$('#shell'), statusEl=$('#status');
 let E=[], byId={}, DX={}, HK={}, NK={}, CARDS=null, model=null, modelP=null;
 const MODELS={l14:{label:'Standard lens (306 MB, most accurate)',size:306,D:768},b16:{label:'Light lens (87 MB, use if Standard crashes)',size:87,D:512}};
@@ -126,7 +126,8 @@ const MIC={
   find:'<svg viewBox="0 0 36 36"><circle cx="15" cy="15" r="10"/><path d="M23 23l9 9"/></svg>',
   pack:'<svg viewBox="0 0 36 36"><path d="M18 4v18M10 15l8 8 8-8M5 30h26"/></svg>',
   data:'<svg viewBox="0 0 36 36"><path d="M6 8h24M6 18h24M6 28h24"/></svg>',
-  art:'<svg viewBox="0 0 36 36"><path d="M8 4h20v28H8zM13 11h10M13 17h10M13 23h6"/></svg>'
+  art:'<svg viewBox="0 0 36 36"><path d="M8 4h20v28H8zM13 11h10M13 17h10M13 23h6"/></svg>',
+  seen:'<svg viewBox="0 0 36 36"><path d="M2 18c4-7.5 9.5-11 16-11s12 3.5 16 11c-4 7.5-9.5 11-16 11S6 25.5 2 18z"/><circle cx="18" cy="18" r="5.2"/></svg>'
 };
 const CONF=0.6; // top guess at or above this share of the score goes straight to the reveal
 const dx=e=>DX[e.i]||{};
@@ -141,7 +142,7 @@ const RGEM={Common:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/></
 const rarBadge=(e,cls)=>{const t=RAR[e.i];return t&&RGEM[t]?'<span class="badge rar r-'+t.toLowerCase()+' '+(cls||'')+'" title="Rarity">'+RGEM[t]+esc(t)+'</span>':''};
 const ribbon=n=>n?'<span class="ribbon">★ '+esc(n.badge||'Favourite')+'</span>':'';
 const realName=(n,e,id)=>n?'<div class="real" id="'+id+'"><small>Real name</small>'+esc(e.c)+'</div>':'';
-const photoBox=(src,lazy,cls,extra)=>src?'<div class="photo'+(cls?' '+cls:'')+'"'+(/\bfit\b/.test(cls||'')?' style="--bg:url('+src+')"':'')+'>'+(extra||'')+'<img '+(lazy?'loading="lazy" ':'')+'src="'+src+'" alt="" onerror="this.parentNode.classList.add(\'none\');this.remove()"></div>':'<div class="photo none"></div>';
+const photoBox=(src,lazy,cls,extra)=>src?'<div class="photo'+(cls?' '+cls:'')+'"'+(/\bfit\b/.test(cls||'')?' style="--bg:url('+src+')"':'')+'>'+(extra||'')+'<img '+(lazy?'loading="lazy" ':'')+'src="'+src+'" alt="" onerror="this.parentNode.classList.add(\'none\');this.remove()"></div>':'<div class="photo none">'+(extra||'')+'</div>';
 const hookFor=e=>{if(e.i in HK)return HK[e.i];try{return Hook.pick(e,dx(e))}catch(_){return ''}}; // hooks.json first, same rules in the app when it is missing
 const cardsFor=id=>{const c=CARDS&&CARDS[id];return Array.isArray(c)?c.filter(x=>typeof x==='string'&&x.trim()):[]};
 const UNITS=[[/\bcentimet(?:er|re)s?\b/g,'cm'],[/\bmillimet(?:er|re)s?\b/g,'mm'],[/\bkilomet(?:er|re)s?\b/g,'km'],[/\bmet(?:er|re)s?\b/g,'m'],[/\bkilograms?\b/g,'kg'],[/\bgrams?\b/g,'g'],[/\btonnes?\b/g,'t']];
@@ -149,10 +150,19 @@ const units=s=>UNITS.reduce((t,[a,b])=>t.replace(a,b),String(s||''));
 const sizeSplit=s=>{const t=units(s),m=t.match(/^(.*?\d\s*(?:mm|cm|m|km|kg|g|t))\s+([a-z][a-z \-]+)$/i);return m?[m[1],m[2]]:[t,'']};
 const dietLine=d=>[d.diet,d.dietTxt].filter(Boolean).join(': ');
 
+// ---------- Seen: {id: ISO time} under one localStorage key. No photos, nothing leaves the device. ----------
+const SEENKEY='ankhway.seen';
+const seenAll=()=>{try{const o=JSON.parse(localStorage.getItem(SEENKEY)||'{}');return o&&typeof o==='object'&&!Array.isArray(o)?o:{}}catch(_){return {}}};
+const seenAt=id=>{const t=seenAll()[id],d=t?new Date(t):null;return d&&!isNaN(d)?d:null};
+const setSeen=(id,on)=>{const o=seenAll();if(on)o[id]=new Date().toISOString();else delete o[id];try{localStorage.setItem(SEENKEY,JSON.stringify(o));return true}catch(_){return false}};
+const dShort=d=>d.toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+const dLong=d=>d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}).replace(',','');
+const EYE='<svg class="eye" viewBox="0 0 36 36"><path d="M2 18c4-7.5 9.500-11 16-11s12 3.500 16 11c-4 7.500-9.500 11-16 11S6 25.500 2 18z"/><circle cx="18" cy="18" r="5.2"/></svg>';
+const TICK='<svg class="tick" viewBox="0 0 36 36"><path d="M6 19l8 8L30 9"/></svg>';
 let cur=null;            // the photo being worked on: {img,photo,top,id,say}. Memory only.
 let openId=null, openFrom='reveal'; // the animal that is open (menu shows Field data / Article)
 let seq=0;
-let here={name:'spot',render:()=>viewSpot()}, ret={find:null,pack:null}; // where we are, and where Back from Find or Pack returns to
+let here={name:'spot',render:()=>viewSpot()}, ret={find:null,pack:null,seen:null}; // where we are, and where Back from Find or Pack returns to
 const findSt={q:'',scroll:0};
 function paint(name,html,place){
   closeOverlay();
@@ -212,7 +222,7 @@ function bannerText(){
 }
 function paintBanner(){const b=$('#banner');if(!b)return;const t=bannerText();b.hidden=!t;if(t){b.querySelector('p').textContent=t[0]}}
 function viewSpot(){
-  seq++;cur=null;openId=null;ret={find:null,pack:null};
+  seq++;cur=null;openId=null;ret={find:null,pack:null,seen:null};
   paint('spot','<div class="banner" id="banner" hidden><p></p><button class="btn" id="bpack">Open Pack</button></div>'+
     '<div class="cam"><div class="view" id="finder"><video id="cam" playsinline muted autoplay></video><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i><div class="ret"></div>'+
     '<div class="vtag"><i></i><span id="vtag">LIVE CAMERA</span></div>'+
@@ -237,7 +247,7 @@ async function identify(src){
   const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(src,0,0,c.width,c.height);
   const k2=Math.min(1,900/c.width),sm=document.createElement('canvas');sm.width=Math.round(c.width*k2);sm.height=Math.round(c.height*k2);sm.getContext('2d').drawImage(c,0,0,sm.width,sm.height);
   cur={img:c,photo:sm.toDataURL('image/jpeg',.8),top:null,id:null,say:null}; // kept in memory only, gone on the next spot
-  openId=null;ret={find:null,pack:null};
+  openId=null;ret={find:null,pack:null,seen:null};
   const frozen=(side)=>'<div class="cam"><div class="view frozen"><img src="'+cur.photo+'" alt="">'+side[0]+'<i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i><div class="ret"></div><div class="vtag"><i></i>'+side[1]+'</div></div><div class="side think">'+side[2]+'</div></div>';
   paint('identifying',frozen(['<div class="scanwrap"><div class="scanline"></div></div>','PHOTO FROZEN · SCANNING','<div class="bigorb"></div><div class="who">Who’s<br>there…</div><div class="sub" id="think">'+(model?'Working on the iPad.<br>No signal needed.':'Waking the lens…')+'</div>']),
     {name:'spot',render:()=>viewSpot()});
@@ -316,7 +326,7 @@ function reveal(id,anim){
   const e=byId[id];if(!e||!cur)return viewSpot();
   seq++;if(cur.id!==id)cur.say=null;cur.id=id;openId=id;openFrom='reveal';
   const d=dx(e),n=nk(id);
-  paint('reveal','<div class="upper"><div class="pcol">'+photoBox(cur.photo||thumbSrc(e),false,n?(cur.photo?'fav':'fav fit'):'',ribbon(n))+'<div class="no">'+num(e)+'</div></div>'+
+  paint('reveal','<div class="upper"><div class="pcol">'+photoBox(cur.photo||thumbSrc(e),false,n?(cur.photo?'fav':'fav fit'):'',ribbon(n))+'<div class="no">'+num(e)+(seenAt(id)?'<span class="seenchip" id="rseen">'+TICK+'Seen</span>':'')+'</div></div>'+
     '<div class="info" id="info"><h1 id="rname">'+esc(n?n.nick:e.c)+'</h1>'+realName(n,e,'rreal')+'<div class="latin">'+esc(e.s)+'</div><div class="badges">'+typeBadge(e)+stBadge(d.status)+rarBadge(e)+'</div>'+revealRows(e)+'</div></div>'+
     sayHTML(e)+
     '<div class="btns"><button class="btn" id="more">More facts</button><button class="btn" id="notthis">Not this?</button><button class="btn pri" id="again">Spot another</button></div>',
@@ -355,22 +365,27 @@ const wikiAttr=a=>'Text from Wikipedia, CC BY-SA'+(a&&a.t?' – '+esc(a.t):'');
 const TABS=[['data','Field data'],['art','Article']];
 let entryTab='data';
 function fitEntry(){fit($('#ename'),17,(el,px)=>el.scrollHeight>px*1.1*3+2||el.scrollWidth>el.clientWidth+1,1)}
-function entryBack(){if(openFrom==='find')viewFind();else if(cur&&cur.id)reveal(cur.id,false);else viewSpot()}
+function entryBack(){if(openFrom==='seen')viewSeen();else if(openFrom==='find')viewFind();else if(cur&&cur.id)reveal(cur.id,false);else viewSpot()}
 function openEntry(id,o){
   id=+id;const e=byId[id];if(!e)return;
   o=o||{};seq++;
   if(o.from)openFrom=o.from;
   openId=id;entryTab=o.tab==='art'?'art':'data';
-  const d=dx(e),mine=cur&&cur.id===id&&cur.photo,n=nk(id);
-  paint('entry','<div class="strip"><button class="btn" id="back">◀ Back</button>'+TABS.map(t=>'<button class="btn tab '+(t[0]===entryTab?'on':'')+'" data-tab="'+t[0]+'">'+t[1]+'</button>').join('')+'<span class="r">'+num(e)+'</span></div>'+
-    '<div class="entry"><div class="left">'+photoBox(mine||thumbSrc(e),false,n?'fav':'',ribbon(n))+'<h2 id="ename">'+esc(n?n.nick:e.c)+'</h2>'+realName(n,e,'ereal')+'<div class="latin">'+esc(e.s)+'</div><div class="badges">'+typeBadge(e)+stBadge(d.status)+rarBadge(e)+'</div>'+
+  const d=dx(e),mine=cur&&cur.id===id&&cur.photo,n=nk(id),sa=seenAt(id);
+  const seenB=sa?'<span class="pill on" id="seenbar">'+TICK+'<span class="pt">Seen '+dShort(sa)+'</span></span><button class="link undo" id="unseen">undo</button>':'<button class="btn pill" id="seen">＋ Seen</button>';
+  const stamp=sa?'<span class="stamp">'+TICK+'Seen</span>':'';
+  paint('entry','<div class="strip estrip"><button class="btn" id="back">◀ Back</button>'+TABS.map(t=>'<button class="btn tab '+(t[0]===entryTab?'on':'')+'" data-tab="'+t[0]+'">'+t[1]+'</button>').join('')+seenB+'<span class="r">'+num(e)+'</span></div>'+
+    '<div class="entry"><div class="left">'+photoBox(mine||thumbSrc(e),false,n?'fav':'',ribbon(n)+stamp)+'<h2 id="ename">'+esc(n?n.nick:e.c)+'</h2>'+realName(n,e,'ereal')+'<div class="latin">'+esc(e.s)+'</div><div class="badges">'+typeBadge(e)+stBadge(d.status)+rarBadge(e)+'</div>'+
     (n&&n.credit&&!mine?'<div class="attr credit" id="ecredit">'+esc(n.credit)+'</div>':'')+
-    '<div class="back2">◀ Back returns to '+(openFrom==='find'?'Find':'the reveal')+'.<br>New animal: Camera button, top right.</div></div>'+
+    '<div class="back2">◀ Back returns to '+(openFrom==='find'?'Find':openFrom==='seen'?'Seen':'the reveal')+'.<br>New animal: Camera button, top right.</div></div>'+
     '<div class="box page scroll" id="page"></div></div>',
     {name:'entry',render:()=>openEntry(id,{tab:entryTab})});
   view.dataset.id=id;view.dataset.tab=entryTab;
   fitEntry();
   $('#back').onclick=entryBack;
+  const mark=on=>{const ok=setSeen(id,on);openEntry(id,{tab:entryTab});if(!ok)seenFull()};
+  if($('#seen'))$('#seen').onclick=()=>mark(true);
+  if($('#unseen'))$('#unseen').onclick=()=>mark(false);
   view.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{if(b.dataset.tab!==entryTab)openEntry(id,{tab:b.dataset.tab})});
   ({data:tabData,art:tabArticle})[entryTab](e);
 }
@@ -424,15 +439,15 @@ async function tabArticle(e){
 }
 
 // ---------- side screens (Find, Pack) and the way back ----------
-const SIDE={find:1,pack:1};
+const SIDE={find:1,pack:1,seen:1};
 function goSide(name,focus){
   closeOverlay();
   if(here.name!==name){
     const returning=SIDE[here.name]&&ret[here.name]&&ret[here.name].name===name; // going back the way we came: keep the older way out
-    const child=name==='find'&&here.name==='entry'&&openFrom==='find';           // an entry opened from Find is not where Find came from
+    const child=(name==='find'||name==='seen')&&here.name==='entry'&&openFrom===name;           // an entry opened from Find is not where Find came from
     if(!returning&&!child)ret[name]=here;
   }
-  if(name==='find')viewFind(focus);else viewPack();
+  if(name==='find')viewFind(focus);else if(name==='seen')viewSeen();else viewPack();
 }
 function sideBack(name){const p=ret[name];ret[name]=null;if(p&&p.name!==name)p.render();else viewSpot()}
 
@@ -468,6 +483,28 @@ function viewFind(focus){
   $('#clear').onclick=()=>{q.value='';run(false);q.focus()};
   $('#back').onclick=()=>sideBack('find');
   if(focus)q.focus();
+}
+
+// ---------- Seen list ----------
+function seenFull(){let el=$('#seentoast');if(!el){el=document.createElement('div');el.id='seentoast';el.className='seentoast';el.setAttribute('role','status');$('#screen').appendChild(el)}el.textContent='Could not save: this iPad\'s storage is full.';clearTimeout(seenFull.t);seenFull.t=setTimeout(()=>el.remove(),3500)}
+const TIERS=['Mythical','Legendary','Epic','Rare','Uncommon','Common'];
+function viewSeen(){
+  seq++;
+  const all=seenAll(),rows=Object.keys(all).map(k=>[byId[k],new Date(all[k])]).filter(x=>x[0]&&!isNaN(x[1])).sort((a,b)=>b[1]-a[1]);
+  const cnt={};TIERS.forEach(t=>cnt[t]=0);rows.forEach(x=>{const t=RAR[x[0].i];if(t in cnt)cnt[t]++});
+  const today=new Date().toDateString(),groups=[];
+  rows.forEach(x=>{const k=x[1].toDateString();let g=groups[groups.length-1];if(!g||g.k!==k)groups.push(g={k,d:x[1],r:[]});g.r.push(x)});
+  const pct=E.length?100*rows.length/E.length:0;
+  paint('seen','<div class="strip"><button class="btn" id="back">◀ Back</button><span class="ttl">SEEN</span><span class="r note">Saved on this iPad</span></div>'+
+    '<div class="seenhead"><div class="prog"><b>'+rows.length+'</b> of '+E.length.toLocaleString('en-GB')+' seen<span>'+(pct<1?pct.toFixed(1):Math.round(pct))+'%</span></div><div class="bar slim"><i style="width:'+Math.max(pct,1.2)+'%"></i></div>'+
+    '<div class="tiers">'+TIERS.map(t=>'<span class="badge sm rar r-'+t.toLowerCase()+(cnt[t]?'':' zero')+'">'+RGEM[t]+esc(t)+'<b>'+cnt[t]+'</b></span>').join('')+'</div></div>'+
+    '<div class="results scroll" id="list">'+(rows.length?groups.map(g=>'<div class="mdiv day"><span>'+(g.k===today?'Today · ':'')+dLong(g.d)+'</span><em>'+g.r.length+'</em></div>'+g.r.map(x=>{const e=x[0],n=nk(e.i);
+      return '<button class="res" data-id="'+e.i+'">'+photoBox(thumbSrc(e),true,n?'fav':'',ribbon(n))+'<div class="t"><h2>'+esc(n?n.nick:e.c)+'</h2>'+realName(n,e,'')+'<div class="latin">'+esc(e.s)+'</div><div class="badges sm">'+typeBadge(e,'sm')+rarBadge(e,'sm')+'</div></div><span class="n">'+num(e)+'<span class="when">'+TICK+x[1].toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+'</span></span></button>'}).join('')).join('')
+      :'<div class="seenempty" id="seenempty"><p class="note">Nothing seen yet. Spot an animal, then tap ＋ Seen on its page.</p><button class="btn pri" id="seenspot">Spot an animal</button></div>')+'</div>',
+    {name:'seen',render:()=>viewSeen()});
+  $('#back').onclick=()=>sideBack('seen');
+  if($('#seenspot'))$('#seenspot').onclick=()=>viewSpot();
+  $('#list').querySelectorAll('.res').forEach(b=>b.onclick=()=>openEntry(+b.dataset.id,{tab:'data',from:'seen'}));
 }
 
 // ---------- 10 Pack: everything for offline ----------
@@ -655,6 +692,7 @@ function toggleMenu(){
   overlay.innerHTML='<div class="dim" id="dim"></div><div class="menu-p" id="menu"><div class="mh">MENU<button id="mclose">✕ Close</button></div>'+
     '<button class="mi pri" data-go="spot">'+MIC.cam+'Spot<small>camera · new animal</small></button>'+
     '<button class="mi" data-go="find">'+MIC.find+'Find<small>look up by name</small></button>'+
+    '<button class="mi" data-go="seen">'+MIC.seen+'Seen<small>animals you have seen</small>'+((n=>n?'<b class="cnt" id="seencnt">'+n+'</b>':'')(Object.keys(seenAll()).filter(k=>byId[k]).length))+'</button>'+
     '<button class="mi" data-go="pack">'+MIC.pack+'Pack<small>offline download</small></button>'+
     (e?'<div class="mdiv"><span>This animal · '+esc(e.c)+'</span></div>'+
       '<button class="mi sub" data-go="data">'+MIC.data+'Field data</button><button class="mi sub" data-go="art">'+MIC.art+'Article</button>':'')+'</div>';
@@ -662,7 +700,7 @@ function toggleMenu(){
   $('#dim').onclick=$('#mclose').onclick=closeOverlay;
   overlay.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{
     const g=b.dataset.go;closeOverlay();
-    if(g==='spot')viewSpot();else if(g==='find'||g==='pack')goSide(g);
+    if(g==='spot')viewSpot();else if(g==='find'||g==='pack'||g==='seen')goSide(g);
     else openEntry(openId,{tab:g});
   });
 }
