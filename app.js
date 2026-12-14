@@ -1,7 +1,7 @@
 'use strict';
 // Ankhway v7: offline safari species identifier. Design v3, top bar "Cream plate".
 // Photos never leave memory: nothing about a photo is written to localStorage, IndexedDB or Cache Storage, and nothing is uploaded.
-const VERSION='v9', SHELL_CACHE='ankhdex-shell-v9', DATA_CACHE='almanac-v1'; // cache names are internal keys, never shown
+const VERSION='v10', SHELL_CACHE='ankhdex-shell-v10', DATA_CACHE='almanac-v1'; // cache names are internal keys, never shown
 const $=s=>document.querySelector(s), view=$('#view'), overlay=$('#overlay'), shell=$('#shell'), statusEl=$('#status');
 let E=[], byId={}, DX={}, HK={}, NK={}, CARDS=null, model=null, modelP=null;
 const MODELS={l14:{label:'Standard lens (306 MB, most accurate)',size:306,D:768},b16:{label:'Light lens (87 MB, use if Standard crashes)',size:87,D:512}};
@@ -454,25 +454,99 @@ function sideBack(name){const p=ret[name];ret[name]=null;if(p&&p.name!==name)p.r
 // ---------- 09 Find ----------
 const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 let FINDIX=null;
+// ---------- Filters (v10): chip rows on Find and on the Seen list. All in the browser, nothing is fetched. ----------
+const mkF=sort=>({rar:new Set,type:new Set,status:new Set,diet:new Set,quick:new Set,seen:'',sort,def:sort,more:false});
+const FS={find:mkF('az'),seen:mkF('recent')};
+const BIG5=new Set([43694,43350,43348,42405,41963,41964]);
+const FSTAT={'Least Concern':'LC','Near Threatened':'NT','Vulnerable':'VU','Endangered':'EN','Critically Endangered':'CR'};
+const FSTATN={LC:'Least Concern',NT:'Near Threatened',VU:'Vulnerable',EN:'Endangered',CR:'Critically Endangered'};
+const FDIET={Predator:'Carnivore',Carnivore:'Carnivore',Insectivore:'Carnivore',Scavenger:'Carnivore',Herbivore:'Herbivore',Grazer:'Herbivore',Browser:'Herbivore',Granivore:'Herbivore',Frugivore:'Herbivore','Nectar feeder':'Herbivore',Omnivore:'Omnivore'};
+const FDIETS=['Carnivore','Herbivore','Omnivore'];
+const FGROUPS=[['Mammalia','Mammal'],['Aves','Bird'],['Reptilia','Reptile'],['Amphibia','Amphibian'],['Insecta','Insect'],['Arachnida','Spider'],['Plantae','Plant']];
+const FTIERS=['Common','Uncommon','Rare','Epic','Legendary','Mythical'],FRORD={Mythical:0,Legendary:1,Epic:2,Rare:3,Uncommon:4,Common:5};
+const FSORTS=[['az','A–Z'],['rar','Rarity'],['recent','Recently seen']];
+const FSETS={rar:FTIERS,type:FGROUPS.map(g=>g[0]),status:Object.keys(FSTATN),diet:FDIETS,quick:['big5','fav']};
+// remembered for this session only (sessionStorage), Find and Seen apart. Never touches the seen data.
+const FKEY='ankhway.filters';
+const fSave=()=>{try{const o={};for(const w in FS){const f=FS[w];o[w]={seen:f.seen,sort:f.sort,more:f.more};for(const k in FSETS)o[w][k]=[...f[k]]}sessionStorage.setItem(FKEY,JSON.stringify(o))}catch(_){}};
+try{const o=JSON.parse(sessionStorage.getItem(FKEY)||'null');
+  if(o&&typeof o==='object')for(const w in FS){const v=o[w],f=FS[w];if(!v||typeof v!=='object')continue;
+    for(const k in FSETS)if(Array.isArray(v[k]))v[k].forEach(x=>{if(FSETS[k].includes(x))f[k].add(x)});
+    if(w==='find'&&(v.seen==='seen'||v.seen==='not'))f.seen=v.seen;
+    if(FSORTS.some(x=>x[0]===v.sort))f.sort=v.sort;
+    f.more=!!v.more}
+}catch(_){}
+const fCount=f=>f.rar.size+f.type.size+f.status.size+f.diet.size+f.quick.size+(f.seen?1:0);
+const fPass=(f,e,all)=>{
+  if(f.rar.size&&!f.rar.has(RAR[e.i]))return false;
+  if(f.type.size&&!f.type.has(e.g))return false;
+  if(f.seen&&(f.seen==='seen')!==!!all[e.i])return false;
+  if(f.status.size||f.diet.size){const d=dx(e);
+    if(f.status.size&&!f.status.has(FSTAT[d.status]))return false;
+    if(f.diet.size&&!f.diet.has(FDIET[d.diet]))return false}
+  if(f.quick.size&&!((f.quick.has('big5')&&BIG5.has(e.i))||(f.quick.has('fav')&&nk(e.i))))return false;
+  return true};
+let FAZ=null; // place of every species in A–Z order (nickname first when it has one), worked out once
+const fAz=()=>{if(!FAZ){FAZ={};const col=new Intl.Collator('en-GB'),nm=e=>{const n=nk(e.i);return n?n.nick:e.c};E.slice().sort((a,b)=>col.compare(nm(a),nm(b))).forEach((e,i)=>FAZ[e.i]=i)}return FAZ};
+const fCmp=(f,all)=>{const z=fAz(),az=(a,b)=>z[a.i]-z[b.i],t=e=>{const d=all[e.i]?+new Date(all[e.i]):0;return isNaN(d)?0:d};
+  if(f.sort==='rar')return (a,b)=>(FRORD[RAR[a.i]]??9)-(FRORD[RAR[b.i]]??9)||az(a,b);
+  if(f.sort==='recent')return (a,b)=>t(b)-t(a)||az(a,b);
+  return az};
+const fNoun=(n,rows)=>n.toLocaleString('en-GB')+' '+(rows.some(e=>e.g==='Plantae')?'species':n===1?'animal':'animals');
+const fChip=(f,g,v,label,cls,inner)=>{const on=g==='seen'?f.seen===v:g==='sort'?f.sort===v:f[g].has(v);
+  return '<button class="fchip badge '+cls+(on?' on':'')+'" data-g="'+g+'" data-v="'+v+'" aria-pressed="'+on+'">'+(inner||'')+'<span>'+label+'</span></button>'};
+const fGrp={
+  quick:f=>fChip(f,'quick','big5','Big Five','q','<i class="gl">★</i>')+fChip(f,'quick','fav','Fan favourites','q','<i class="gl">♥</i>'),
+  rar:f=>FTIERS.map(t=>fChip(f,'rar',t,t,'rar r-'+t.toLowerCase(),RGEM[t])).join(''),
+  type:f=>FGROUPS.map(g=>fChip(f,'type',g[0],g[1],'g-'+g[0],ICON[g[0]]||'')).join(''),
+  seen:f=>fChip(f,'seen','seen','Seen','q',TICK)+fChip(f,'seen','not','Not seen','q'),
+  status:f=>Object.keys(FSTATN).map(s=>fChip(f,'status',s,s,'st s-'+s.toLowerCase())).join(''),
+  diet:f=>FDIETS.map(d=>fChip(f,'diet',d,d,'q')).join(''),
+  sort:f=>FSORTS.map(s=>fChip(f,'sort',s[0],s[1],'q radio')).join('')};
+const fSummary=f=>[...['big5','fav'].filter(q=>f.quick.has(q)).map(q=>q==='big5'?'Big Five':'Fan favourites'),...FTIERS.filter(t=>f.rar.has(t)),...FGROUPS.filter(g=>f.type.has(g[0])).map(g=>g[1]),...(f.seen?[f.seen==='seen'?'Seen':'Not seen']:[]),...FSETS.status.filter(x=>f.status.has(x)),...FDIETS.filter(x=>f.diet.has(x))].join(' · ');
+const fClear=f=>{for(const k in FSETS)f[k].clear();f.seen='';f.sort=f.def};
+function fControls(where,n,rows){
+  const f=FS[where],c=fCount(f),hid=f.status.size+f.diet.size+(where==='find'?(f.seen?1:0)+(f.sort!==f.def?1:0):f.rar.size+f.quick.size);
+  const more='<button class="fchip badge q morec'+(f.more||hid?' on':'')+'" data-g="more" id="fmorebtn" aria-expanded="'+f.more+'"><span>More'+(hid?' · '+hid:'')+'</span><i class="gl">'+(f.more?'▴':'▾')+'</i></button>';
+  const L=t=>'<span class="lbl fl">'+t+'</span>';
+  const r=(k,h)=>'<div class="frow" data-keep="'+k+'">'+h+'</div>';
+  const html=where==='find'
+    ?r('q',fGrp.quick(f)+more)+r('r',fGrp.rar(f))+r('t',fGrp.type(f))+(f.more?'<div class="fmore" id="fmore">'+r('s',L('Seen')+fGrp.seen(f)+L('Sort')+fGrp.sort(f))+r('c',L('Status')+fGrp.status(f)+L('Diet')+fGrp.diet(f))+'</div>':'')
+    :r('s',L('Sort')+fGrp.sort(f)+more)+r('t',fGrp.type(f))+(f.more?'<div class="fmore" id="fmore">'+r('r',fGrp.rar(f))+r('c',fGrp.quick(f)+L('Status')+fGrp.status(f)+L('Diet')+fGrp.diet(f))+'</div>':'');
+  return '<div class="frows">'+html+'</div><div class="fbar"><b id="fn">'+fNoun(n,rows)+'</b><span class="fsum" id="fsum">'+esc(fSummary(f))+'</span>'+(c||f.sort!==f.def?'<button class="link" id="fclear">Clear all</button>':'')+'</div>';
+}
+// draws the chip rows into #fctl and wires them; again() redraws the list. The rows keep their sideways scroll.
+function fDraw(where,n,rows,again){
+  const f=FS[where],box=$('#fctl'),keep={};if(!box)return;
+  box.querySelectorAll('[data-keep]').forEach(el=>keep[el.dataset.keep]=el.scrollLeft);
+  box.innerHTML=fControls(where,n,rows);
+  box.querySelectorAll('[data-keep]').forEach(el=>{if(keep[el.dataset.keep])el.scrollLeft=keep[el.dataset.keep]});
+  box.querySelectorAll('.fchip').forEach(b=>b.onclick=()=>{const g=b.dataset.g,v=b.dataset.v;
+    if(g==='more')f.more=!f.more;else if(g==='seen')f.seen=f.seen===v?'':v;else if(g==='sort')f.sort=v;else if(f[g].has(v))f[g].delete(v);else f[g].add(v);
+    fSave();again(g==='more')});
+  const c=$('#fclear');if(c)c.onclick=()=>{fClear(f);fSave();again(false)};
+}
+
 function viewFind(focus){
   seq++;
   if(!FINDIX)FINDIX=E.map(e=>{const n=nk(e.i);return [(n?norm(n.nick)+' ':'')+norm(e.c),norm(e.s),e]}); // nicknames are searchable too
-  paint('find','<div class="strip"><button class="btn" id="back">◀ Back</button><span class="ttl">FIND</span><span class="r note" id="cnt"></span></div>'+
+  paint('find','<div class="strip"><button class="btn" id="back">◀ Back</button><span class="ttl">FIND</span><span class="r note" id="cnt">'+E.length.toLocaleString('en-GB')+' species</span></div>'+
     '<div class="qrow findin"><label class="field">⌕<input type="search" id="q" placeholder="kudu, roller, baobab…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></label><button class="btn" id="clear">✕ Clear</button></div>'+
-    '<div class="results scroll" id="list"></div>',
+    '<div class="fctl" id="fctl"></div><div class="results scroll" id="list"></div>',
     {name:'find',render:()=>viewFind()});
-  const q=$('#q'),list=$('#list');
+  const q=$('#q'),list=$('#list'),f=FS.find;
+  // the filters and the typed text work together; keep=true leaves the list where it was scrolled
   const run=keep=>{
-    const s=norm(q.value.trim());findSt.q=q.value;
-    let r=FINDIX;
-    if(s){r=FINDIX.filter(x=>x[0].includes(s)||x[1].includes(s));
+    const s=norm(q.value.trim()),all=seenAll(),cmp=fCmp(f,all);findSt.q=q.value;
+    let r=FINDIX.filter(x=>(!s||x[0].includes(s)||x[1].includes(s))&&fPass(f,x[2],all)).sort((a,b)=>cmp(a[2],b[2]));
+    if(s&&f.sort==='az'){ // A–Z, but names that start with what was typed come first
       const rank=x=>x[0].startsWith(s)?0:(' '+x[0]).includes(' '+s)?1:x[0].includes(s)?2:3;
       r=r.map((x,i)=>[rank(x),i,x]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2])}
-    $('#cnt').textContent=(s?r.length+' found in ':'')+E.length.toLocaleString('en-GB')+' species';
-    const MAX=80;
-    list.innerHTML=r.length?r.slice(0,MAX).map(x=>{const e=x[2],n=nk(e.i);return '<button class="res" data-id="'+e.i+'">'+photoBox(thumbSrc(e),true,n?'fav':'',ribbon(n))+'<div class="t"><h2>'+esc(n?n.nick:e.c)+'</h2>'+realName(n,e,'')+'<div class="latin">'+esc(e.s)+'</div><div class="badges sm">'+typeBadge(e,'sm')+rarBadge(e,'sm')+'</div></div><span class="n">'+num(e)+'</span></button>'}).join('')+
-      (r.length>MAX?'<p class="note more">'+(r.length-MAX)+' more. Keep typing to narrow it down.</p>':'')
-      :'<p class="note more" id="nores">Nothing matches “'+esc(q.value.trim())+'”. Try part of the name, or the Latin name.</p>';
+    const rows=r.map(x=>x[2]),MAX=80;
+    fDraw('find',rows.length,rows,run);
+    list.innerHTML=rows.length?rows.slice(0,MAX).map(e=>{const n=nk(e.i);return '<button class="res" data-id="'+e.i+'">'+photoBox(thumbSrc(e),true,n?'fav':'',ribbon(n))+'<div class="t"><h2>'+esc(n?n.nick:e.c)+'</h2>'+realName(n,e,'')+'<div class="latin">'+esc(e.s)+'</div><div class="badges sm">'+typeBadge(e,'sm')+rarBadge(e,'sm')+'</div></div><span class="n">'+num(e)+(all[e.i]?'<span class="when">'+TICK+'Seen</span>':'')+'</span></button>'}).join('')+
+      (rows.length>MAX?'<p class="note more">'+(rows.length-MAX).toLocaleString('en-GB')+' more. Type or filter to narrow it down.</p>':'')
+      :'<p class="note more" id="nores">'+(q.value.trim()?'Nothing matches “'+esc(q.value.trim())+'”'+(fCount(f)?' with these filters. Try fewer filters.':'. Try part of the name, or the Latin name.'):'Nothing matches. Try fewer filters.')+'</p>';
     if(!keep){list.scrollTop=0;findSt.scroll=0}
     list.querySelectorAll('.res').forEach(b=>b.onclick=()=>{findSt.scroll=list.scrollTop;openEntry(+b.dataset.id,{tab:'data',from:'find'})});
   };
@@ -490,21 +564,29 @@ function seenFull(){let el=$('#seentoast');if(!el){el=document.createElement('di
 const TIERS=['Mythical','Legendary','Epic','Rare','Uncommon','Common'];
 function viewSeen(){
   seq++;
-  const all=seenAll(),rows=Object.keys(all).map(k=>[byId[k],new Date(all[k])]).filter(x=>x[0]&&!isNaN(x[1])).sort((a,b)=>b[1]-a[1]);
-  const cnt={};TIERS.forEach(t=>cnt[t]=0);rows.forEach(x=>{const t=RAR[x[0].i];if(t in cnt)cnt[t]++});
-  const today=new Date().toDateString(),groups=[];
-  rows.forEach(x=>{const k=x[1].toDateString();let g=groups[groups.length-1];if(!g||g.k!==k)groups.push(g={k,d:x[1],r:[]});g.r.push(x)});
-  const pct=E.length?100*rows.length/E.length:0;
+  const f=FS.seen,all=seenAll(),allRows=Object.keys(all).map(k=>[byId[k],new Date(all[k])]).filter(x=>x[0]&&!isNaN(x[1]));
+  const cnt={};TIERS.forEach(t=>cnt[t]=0);allRows.forEach(x=>{const t=RAR[x[0].i];if(t in cnt)cnt[t]++});
+  const when={};allRows.forEach(x=>when[x[0].i]=x[1]);
+  const today=new Date().toDateString(),pct=E.length?100*allRows.length/E.length:0;
   paint('seen','<div class="strip"><button class="btn" id="back">◀ Back</button><span class="ttl">SEEN</span><span class="r note">Saved on this iPad</span></div>'+
-    '<div class="seenhead"><div class="prog"><b>'+rows.length+'</b> of '+E.length.toLocaleString('en-GB')+' seen<span>'+(pct<1?pct.toFixed(1):Math.round(pct))+'%</span></div><div class="bar slim"><i style="width:'+Math.max(pct,1.2)+'%"></i></div>'+
+    '<div class="seenhead"><div class="prog"><b>'+allRows.length+'</b> of '+E.length.toLocaleString('en-GB')+' seen<span>'+(pct<1?pct.toFixed(1):Math.round(pct))+'%</span></div><div class="bar slim"><i style="width:'+Math.max(pct,1.2)+'%"></i></div>'+
     '<div class="tiers">'+TIERS.map(t=>'<span class="badge sm rar r-'+t.toLowerCase()+(cnt[t]?'':' zero')+'">'+RGEM[t]+esc(t)+'<b>'+cnt[t]+'</b></span>').join('')+'</div></div>'+
-    '<div class="results scroll" id="list">'+(rows.length?groups.map(g=>'<div class="mdiv day"><span>'+(g.k===today?'Today · ':'')+dLong(g.d)+'</span><em>'+g.r.length+'</em></div>'+g.r.map(x=>{const e=x[0],n=nk(e.i);
-      return '<button class="res" data-id="'+e.i+'">'+photoBox(thumbSrc(e),true,n?'fav':'',ribbon(n))+'<div class="t"><h2>'+esc(n?n.nick:e.c)+'</h2>'+realName(n,e,'')+'<div class="latin">'+esc(e.s)+'</div><div class="badges sm">'+typeBadge(e,'sm')+rarBadge(e,'sm')+'</div></div><span class="n">'+num(e)+'<span class="when">'+TICK+x[1].toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})+'</span></span></button>'}).join('')).join('')
-      :'<div class="seenempty" id="seenempty"><p class="note">Nothing seen yet. Spot an animal, then tap ＋ Seen on its page.</p><button class="btn pri" id="seenspot">Spot an animal</button></div>')+'</div>',
+    '<div class="fctl" id="fctl"></div><div class="results scroll" id="list"></div>',
     {name:'seen',render:()=>viewSeen()});
+  const list=$('#list');
+  const run=keep=>{
+    if(!allRows.length){list.innerHTML='<div class="seenempty" id="seenempty"><p class="note">Nothing seen yet. Spot an animal, then tap ＋ Seen on its page.</p><button class="btn pri" id="seenspot">Spot an animal</button></div>';$('#seenspot').onclick=()=>viewSpot();return}
+    const cmp=fCmp(f,all),es=allRows.map(x=>x[0]).filter(e=>fPass(f,e,all)).sort(cmp),rows=es.map(e=>[e,when[e.i]]),groups=[];
+    if(f.sort==='recent')rows.forEach(x=>{const k=x[1].toDateString();let g=groups[groups.length-1];if(!g||g.k!==k)groups.push(g={k,d:x[1],r:[]});g.r.push(x)});else groups.push({k:'',r:rows});
+    fDraw('seen',rows.length,es,run);
+    list.innerHTML=rows.length?groups.map(g=>(g.k?'<div class="mdiv day"><span>'+(g.k===today?'Today · ':'')+dLong(g.d)+'</span><em>'+g.r.length+'</em></div>':'')+g.r.map(x=>{const e=x[0],n=nk(e.i);
+      return '<button class="res" data-id="'+e.i+'">'+photoBox(thumbSrc(e),true,n?'fav':'',ribbon(n))+'<div class="t"><h2>'+esc(n?n.nick:e.c)+'</h2>'+realName(n,e,'')+'<div class="latin">'+esc(e.s)+'</div><div class="badges sm">'+typeBadge(e,'sm')+rarBadge(e,'sm')+'</div></div><span class="n">'+num(e)+'<span class="when">'+TICK+(f.sort==='recent'?x[1].toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):dShort(x[1]))+'</span></span></button>'}).join('')).join('')
+      :'<p class="note more" id="nores">Nothing seen matches. Try fewer filters.</p>';
+    if(!keep)list.scrollTop=0;
+    list.querySelectorAll('.res').forEach(b=>b.onclick=()=>openEntry(+b.dataset.id,{tab:'data',from:'seen'}));
+  };
+  run(true);
   $('#back').onclick=()=>sideBack('seen');
-  if($('#seenspot'))$('#seenspot').onclick=()=>viewSpot();
-  $('#list').querySelectorAll('.res').forEach(b=>b.onclick=()=>openEntry(+b.dataset.id,{tab:'data',from:'seen'}));
 }
 
 // ---------- 10 Pack: everything for offline ----------

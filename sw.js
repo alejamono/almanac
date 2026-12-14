@@ -1,8 +1,8 @@
-// Ankhway service worker v9.
+// Ankhway service worker v10.
 // SHELL (versioned): the app itself and the small data files. DATA (almanac-v1, never deleted): lens, runtime, photos, articles.
 // Everything is answered from the cache first, so the app opens at once with no signal or a bad one;
 // shell files are refreshed quietly in the background when there is a connection.
-const VERSION='v9', SHELL='ankhdex-shell-v9', DATA='almanac-v1';
+const VERSION='v10', SHELL='ankhdex-shell-v10', DATA='almanac-v1';
 const CORE=['./','index.html','style.css','app.js','hook.js'];
 const REST=['manifest.webmanifest','favicon.png','icon-180.png','icon-192.png','icon-512.png','icon-512-maskable.png',
   'fonts/TimesNow-Light.woff2','fonts/TimesNow-SemiBold.woff2','brand/Ankhway_03_white.svg','brand/Ankhway_02_white.svg',
